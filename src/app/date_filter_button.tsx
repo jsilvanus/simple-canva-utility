@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useIntl } from "react-intl";
-import { Button, Column, Columns, Rows, Switch, Text, TextInput } from "@canva/app-ui-kit";
+import { Box, Button, Column, Columns, Rows, Switch, Text, TextInput } from "@canva/app-ui-kit";
 import { EMPTY_DATE_FILTER, isDateFilterActive } from "./date_filter_utils.mjs";
 import type { DateTimeFilter } from "./date_filter_utils.d.mts";
 
@@ -121,13 +121,13 @@ export function DateFilterButton({ value, onChange, showPermanents = true, showU
             top: "calc(100% + 6px)",
             zIndex: 2000,
             width: 264,
-            backgroundColor: "#FFFFFF",
             border: "1px solid rgba(0, 0, 0, 0.14)",
             borderRadius: 10,
             boxShadow: "0 8px 24px rgba(0, 0, 0, 0.16)",
             padding: 12,
           }}
         >
+          <Box background="neutralLow" borderRadius="standard">
           <Rows spacing="1u">
             <Text size="small">
               <strong>
@@ -228,6 +228,7 @@ export function DateFilterButton({ value, onChange, showPermanents = true, showU
               </Column>
             </Columns>
           </Rows>
+          </Box>
         </div>
       )}
     </div>

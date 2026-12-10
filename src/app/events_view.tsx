@@ -1243,12 +1243,12 @@ export function EventsView({ notify }: Props) {
               maxWidth: "340px",
               maxHeight: "90vh",
               overflowY: "auto",
-              backgroundColor: "#FFFFFF",
               borderRadius: "12px",
               padding: "16px",
               boxShadow: "0 12px 32px rgba(0, 0, 0, 0.25)",
             }}
           >
+            <Box background="neutralLow" borderRadius="standard">
             <Rows spacing="1.5u">
               <Title size="small">{pendingInsertEvent.title}</Title>
               {renderFormatControls(draftFormat, setDraftFormat, false, handleSaveDefaults)}
@@ -1282,6 +1282,7 @@ export function EventsView({ notify }: Props) {
                 </Column>
               </Columns>
             </Rows>
+            </Box>
           </div>
         </div>
       )}
@@ -1311,12 +1312,12 @@ export function EventsView({ notify }: Props) {
               maxWidth: "340px",
               maxHeight: "90vh",
               overflowY: "auto",
-              backgroundColor: "#FFFFFF",
               borderRadius: "12px",
               padding: "16px",
               boxShadow: "0 12px 32px rgba(0, 0, 0, 0.25)",
             }}
           >
+            <Box background="neutralLow" borderRadius="standard">
             <Rows spacing="1.5u">
               <Title size="small">
                 {intl.formatMessage({ defaultMessage: "Format & fields", description: "Format settings modal title" })}
@@ -1390,6 +1391,7 @@ export function EventsView({ notify }: Props) {
                 </Columns>
               </Rows>
             </Rows>
+            </Box>
           </div>
         </div>
       )}
