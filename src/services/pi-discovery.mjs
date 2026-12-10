@@ -363,7 +363,7 @@ export async function listKatrinaSources({
     const headers = { Accept: "application/json" };
     if (token) headers["Authorization"] = `Bearer ${token}`;
 
-    const res = await fetchFn(`${normalizedDiscovery}/api/v1/discovery?type=katrina`, {
+    const res = await fetchFn(`${normalizedDiscovery}/api/v1/discovery?type=events`, {
       method: "GET",
       headers,
       signal,
@@ -383,7 +383,7 @@ export async function listKatrinaSources({
         if (!s || typeof s !== "object") continue;
         const serviceType = typeof s.type === "string" ? s.type.toLowerCase() : "";
         const caps = Array.isArray(s.capabilities) ? s.capabilities : [];
-        if (serviceType && serviceType !== "katrina") continue;
+        if (serviceType && serviceType !== "events" && serviceType !== "katrina") continue;
         if (!serviceType && !caps.includes("events") && !caps.includes("calendar")) continue;
         const rawUrl = s.endpoint_url || s.url;
         const norm = normalizeGatewayUrl(rawUrl);
