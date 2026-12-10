@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useIntl } from "react-intl";
-import { Button, Column, Columns, Rows, Select, Text } from "@canva/app-ui-kit";
+import { Box, Button, Column, Columns, Rows, Select, Text } from "@canva/app-ui-kit";
 
 type Option = {
   value: string;
@@ -110,13 +110,13 @@ export function TypeFilterButton({ value, options, onChange, title, ariaLabel, i
             top: "calc(100% + 6px)",
             zIndex: 2000,
             width: 240,
-            backgroundColor: "#FFFFFF",
             border: "1px solid rgba(0, 0, 0, 0.14)",
             borderRadius: 10,
             boxShadow: "0 8px 24px rgba(0, 0, 0, 0.16)",
             padding: 12,
           }}
         >
+          <Box background="neutralLow" borderRadius="standard">
           <Rows spacing="1u">
             <Text size="small">
               <strong>
@@ -144,6 +144,7 @@ export function TypeFilterButton({ value, options, onChange, title, ariaLabel, i
               </Column>
             </Columns>
           </Rows>
+          </Box>
         </div>
       )}
     </div>

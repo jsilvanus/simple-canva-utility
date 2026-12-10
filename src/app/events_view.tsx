@@ -723,15 +723,13 @@ export function EventsView({ notify }: Props) {
                       right: 0,
                       top: "calc(100% + 6px)",
                       zIndex: 2000,
-                      backgroundColor: "#FFFFFF",
-                      border: "1px solid rgba(0, 0, 0, 0.14)",
                       borderRadius: 10,
                       boxShadow: "0 8px 24px rgba(0, 0, 0, 0.16)",
-                      padding: 12,
                       maxHeight: 300,
                       overflowY: "auto",
                     }}
                   >
+                    <Box background="neutralLow" borderRadius="standard" padding="1.5u">
                     <Rows spacing="1.5u">
                       {sourcesData.map((entry) => {
                         const allOn = entry.tenants.length > 0 && entry.tenants.every((t) => enabledTenants[tenantKey(entry.source.id, t.id)]);
@@ -782,6 +780,7 @@ export function EventsView({ notify }: Props) {
                         </Column>
                       </Columns>
                     </Rows>
+                    </Box>
                   </div>
                 )}
               </div>
@@ -1244,12 +1243,12 @@ export function EventsView({ notify }: Props) {
               maxWidth: "340px",
               maxHeight: "90vh",
               overflowY: "auto",
-              backgroundColor: "#FFFFFF",
               borderRadius: "12px",
               padding: "16px",
               boxShadow: "0 12px 32px rgba(0, 0, 0, 0.25)",
             }}
           >
+            <Box background="neutralLow" borderRadius="standard">
             <Rows spacing="1.5u">
               <Title size="small">{pendingInsertEvent.title}</Title>
               {renderFormatControls(draftFormat, setDraftFormat, false, handleSaveDefaults)}
@@ -1283,6 +1282,7 @@ export function EventsView({ notify }: Props) {
                 </Column>
               </Columns>
             </Rows>
+            </Box>
           </div>
         </div>
       )}
@@ -1312,12 +1312,12 @@ export function EventsView({ notify }: Props) {
               maxWidth: "340px",
               maxHeight: "90vh",
               overflowY: "auto",
-              backgroundColor: "#FFFFFF",
               borderRadius: "12px",
               padding: "16px",
               boxShadow: "0 12px 32px rgba(0, 0, 0, 0.25)",
             }}
           >
+            <Box background="neutralLow" borderRadius="standard">
             <Rows spacing="1.5u">
               <Title size="small">
                 {intl.formatMessage({ defaultMessage: "Format & fields", description: "Format settings modal title" })}
@@ -1391,6 +1391,7 @@ export function EventsView({ notify }: Props) {
                 </Columns>
               </Rows>
             </Rows>
+            </Box>
           </div>
         </div>
       )}

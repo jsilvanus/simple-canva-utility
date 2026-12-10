@@ -107,7 +107,9 @@ function jwtClaims(token) {
     if (parts.length !== 3) return { name: "", email: "" };
     const b64 = parts[1].replace(/-/g, "+").replace(/_/g, "/");
     const padded = b64 + "=".repeat((4 - (b64.length % 4)) % 4);
-    const parsed = JSON.parse(atob(padded));
+    // atob gives one character per byte; decode those bytes as UTF-8 so names like "Itäleino" survive.
+    const bytes = Uint8Array.from(atob(padded), (c) => c.charCodeAt(0));
+    const parsed = JSON.parse(new TextDecoder("utf-8").decode(bytes));
     const name = typeof parsed?.name === "string" ? parsed.name.trim() : "";
     const email = typeof parsed?.email === "string" ? parsed.email.trim() : "";
     return { name: name || email, email };

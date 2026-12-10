@@ -1241,13 +1241,13 @@ export function PiProgramLibraryView({
               maxWidth: "336px",
               maxHeight: "90vh",
               overflowY: "auto",
-              backgroundColor: "#FFFFFF",
               borderRadius: "12px",
               boxShadow: "0 16px 40px rgba(0, 0, 0, 0.25)",
               padding: "14px",
             }}
             onClick={(e) => e.stopPropagation()}
           >
+            <Box background="neutralLow" borderRadius="standard">
             <Rows spacing="1.5u">
               <Columns spacing="1u" alignY="center">
                 <Column>
@@ -1373,6 +1373,7 @@ export function PiProgramLibraryView({
 
               {renderDetailsContent(selectedThumbItem)}
             </Rows>
+            </Box>
           </div>
         </div>
       )}
