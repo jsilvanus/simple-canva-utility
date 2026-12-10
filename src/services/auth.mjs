@@ -33,7 +33,7 @@ export function resetAuthFetchImpl() {
 async function oauthClient() {
   if (customOauth) return customOauth;
   const { auth } = await import("@canva/user");
-  return auth.initOauth({ provider: CONFIG.authProvider });
+  return auth.initOauth({ provider: CONFIG.authProvider, type: "single_account" });
 }
 
 /** The Canva user token (inside Canva only). It names the Canva user and team, not the parish person. */
