@@ -116,17 +116,13 @@ export async function fetchEvents({
   const token = await getBearerToken();
   if (token) headers["Authorization"] = `Bearer ${token}`;
 
-  try {
-    const res = await fetch(url, { headers });
-    if (!res.ok) {
-      throw new Error(`Events API returned HTTP ${res.status}`);
-    }
-    return await res.json();
-  } catch (err) {
-    // Return simulated mock events if API is offline or during testing
-    console.warn("Katrina API unavailable, using local fallback events:", err);
-    return getFallbackEvents();
+  // No fallback data here: invented events must never reach a slide or a signage screen.
+  // Callers see the error and show it for this source only.
+  const res = await fetch(url, { headers });
+  if (!res.ok) {
+    throw new Error(`Events API at ${base} returned HTTP ${res.status}`);
   }
+  return await res.json();
 }
 
 /**
@@ -186,64 +182,3 @@ export async function fetchVenues({ baseUrl, tenantId } = {}) {
   };
 }
 
-function getFallbackEvents() {
-  return {
-    total: 3,
-    items: [
-      {
-        id: "1166",
-        title: "Messu Keskuskirkossa",
-        start_time: "2026-04-12T10:00:00+03:00",
-        date_display: "Su 12.4.2026",
-        time_display: "klo 10:00–11:30",
-        venue: "Keskuskirkko",
-        venue_address: "Hämeenkatu 5, 11100 Riihimäki",
-        category: "Jumalanpalvelukset",
-        description_clean: "Tervetuloa viettämään sunnuntain messua Riihimäen Keskuskirkkoon. Messun jälkeen kirkkokahvit.",
-        slide_snippets: {
-          headline: "Messu Keskuskirkossa",
-          time_and_venue: "Su 12.4.2026 klo 10:00–11:30 • Keskuskirkko",
-          short_body: "Tervetuloa viettämään sunnuntain messua Riihimäen Keskuskirkkoon. Messun jälkeen kirkkokahvit.",
-          contact_line: "riihimaenseurakunta.fi",
-          full_slide_block: "Messu Keskuskirkossa\nSu 12.4.2026 klo 10:00–11:30 • Keskuskirkko\n\nTervetuloa viettämään sunnuntain messua Riihimäen Keskuskirkkoon. Messun jälkeen kirkkokahvit.\n\nriihimaenseurakunta.fi",
-        },
-      },
-      {
-        id: "1167",
-        title: "Perhekerho ja vauvakahvila",
-        start_time: "2026-04-15T09:30:00+03:00",
-        date_display: "Ke 15.4.2026",
-        time_display: "klo 09:30–11:30",
-        venue: "Pääskypolun seurakuntakoti",
-        venue_address: "Pääskypolku 1, 11130 Riihimäki",
-        category: "Lapset ja perheet",
-        description_clean: "Lapsiperheiden avoin kohtaamispaikka. Tarjolla leikkiä, juttuseuraa ja pientä välipalaa.",
-        slide_snippets: {
-          headline: "Perhekerho ja vauvakahvila",
-          time_and_venue: "Ke 15.4.2026 klo 09:30–11:30 • Pääskypolun seurakuntakoti",
-          short_body: "Lapsiperheiden avoin kohtaamispaikka. Tarjolla leikkiä, juttuseuraa ja pientä välipalaa.",
-          contact_line: "riihimaenseurakunta.fi",
-          full_slide_block: "Perhekerho ja vauvakahvila\nKe 15.4.2026 klo 09:30–11:30 • Pääskypolun seurakuntakoti\n\nLapsiperheiden avoin kohtaamispaikka. Tarjolla leikkiä, juttuseuraa ja pientä välipalaa.\n\nriihimaenseurakunta.fi",
-        },
-      },
-      {
-        id: "1168",
-        title: "Urkukonsertti: Kevään valoa",
-        start_time: "2026-04-17T19:00:00+03:00",
-        date_display: "Pe 17.4.2026",
-        time_display: "klo 19:00–20:15",
-        venue: "Keskuskirkko",
-        venue_address: "Hämeenkatu 5, 11100 Riihimäki",
-        category: "Musiikki ja konsertit",
-        description_clean: "Urkutaiteilija Maija Musiikki tulkitsee J.S. Bachin ja ranskalaisten romantikkojen urkumusiikkia Keskuskirkon uruilla.",
-        slide_snippets: {
-          headline: "Urkukonsertti: Kevään valoa",
-          time_and_venue: "Pe 17.4.2026 klo 19:00–20:15 • Keskuskirkko",
-          short_body: "Urkutaiteilija Maija Musiikki tulkitsee J.S. Bachin ja ranskalaisten romantikkojen urkumusiikkia Keskuskirkon uruilla.",
-          contact_line: "riihimaenseurakunta.fi",
-          full_slide_block: "Urkukonsertti: Kevään valoa\nPe 17.4.2026 klo 19:00–20:15 • Keskuskirkko\n\nUrkutaiteilija Maija Musiikki tulkitsee J.S. Bachin ja ranskalaisten romantikkojen urkumusiikkia Keskuskirkon uruilla.\n\nriihimaenseurakunta.fi",
-        },
-      },
-    ],
-  };
-}

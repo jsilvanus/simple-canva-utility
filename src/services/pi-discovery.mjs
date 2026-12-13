@@ -406,6 +406,9 @@ export async function listKatrinaSources({
     // Return configured fallback
   }
 
+  // When Tunnus lists at least one events service, the configured primary (a legacy Katrina URL
+  // that may be offline) is dropped, so its failures never mix into the event list.
+  if (sources.length > 1) return sources.slice(1);
   return sources;
 }
 

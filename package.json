@@ -1,6 +1,6 @@
 {
   "name": "simple-canva-utility",
-  "version": "0.40.5",
+  "version": "0.40.6",
   "packageManager": "pnpm@11.23.0",
   "engines": {
     "node": ">=22"
