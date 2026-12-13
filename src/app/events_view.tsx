@@ -260,7 +260,8 @@ export function EventsView({ notify }: Props) {
     setError(null);
     try {
       const { startDate, endDate } = getDateRange();
-      const responses = await Promise.all(
+      // One failing source must not hide the others: collect per-target results and errors.
+      const settled = await Promise.allSettled(
         activeTargets.map(async ({ source, tenant }) => {
           const baseUrl = source.endpoint_url || source.url;
           const res = await fetchEvents({
@@ -282,7 +283,15 @@ export function EventsView({ notify }: Props) {
           }));
         }),
       );
-      const merged = responses.flat();
+      const merged = settled.flatMap((r) => (r.status === "fulfilled" ? r.value : []));
+      const failures = settled.flatMap((r, i) =>
+        r.status === "rejected" ? [`${activeTargets[i].source.name}: ${r.reason instanceof Error ? r.reason.message : String(r.reason)}`] : [],
+      );
+      if (failures.length > 0) {
+        const msg = failures.join("; ");
+        setError(msg);
+        notify(msg, "critical");
+      }
       setEvents(
         isDateFilterActive(customDateFilter)
           ? merged.filter((ev) => matchesDateFilter(ev.start_time ? [ev.start_time] : [], customDateFilter))
