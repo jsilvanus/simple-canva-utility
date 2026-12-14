@@ -29,6 +29,34 @@ async function authHeaders(accept) {
 }
 
 /**
+ * Normalizes the body of `GET /api/v1/maps/tenants` into `{ id, name }` pairs.
+ * Anything without a usable id is dropped.
+ * @param {unknown} body
+ * @returns {{ id: string; name: string }[]}
+ */
+export function normalizeMyMapTenants(body) {
+  const list = body && typeof body === "object" && Array.isArray(body.tenants) ? body.tenants : [];
+  return list
+    .filter((t) => t && typeof t === "object" && typeof t.id === "string" && t.id)
+    .map((t) => ({ id: t.id, name: typeof t.name === "string" && t.name ? t.name : t.id }));
+}
+
+/**
+ * Parishes (tenants) the signed-in user may read map views for, from `GET /api/v1/maps/tenants`.
+ * The server filters by the token, so the list is never wider than the user's access.
+ * @param {{ baseUrl?: string }} [options]
+ * @returns {Promise<{ id: string; name: string }[]>}
+ */
+export async function fetchMyMapTenants({ baseUrl } = {}) {
+  const base = getKatrinaBaseUrl(baseUrl);
+  const res = await fetch(`${base}/api/v1/maps/tenants`, {
+    headers: await authHeaders("application/json"),
+  });
+  if (!res.ok) throw new Error(`Maps tenants at ${base} returned HTTP ${res.status}`);
+  return normalizeMyMapTenants(await res.json());
+}
+
+/**
  * Lists the saved map views of a tenant (`GET /api/v1/maps`). With `date`, each view's
  * `event_count` is the number of events on that day.
  * @param {{ baseUrl?: string; tenantId?: string; date?: string }} [options]

@@ -37,3 +37,12 @@ test("SVG becomes a base64 data URL", () => {
   const decoded = Buffer.from(url.split(",")[1], "base64").toString("utf8");
   assert.equal(decoded, "<svg>ä</svg>");
 });
+
+test("my-tenants body keeps only entries with an id", async () => {
+  const { normalizeMyMapTenants } = await import("../src/services/maps-api.mjs");
+  assert.deepEqual(normalizeMyMapTenants({ tenants: [{ id: "a", name: "Alpha" }, { name: "no id" }, null, { id: "b" }] }), [
+    { id: "a", name: "Alpha" },
+    { id: "b", name: "b" },
+  ]);
+  assert.deepEqual(normalizeMyMapTenants({}), []);
+});

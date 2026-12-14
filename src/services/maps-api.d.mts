@@ -11,6 +11,10 @@ export interface MapViewList {
   dateWindow: { min: string; max: string } | null;
 }
 
+export function normalizeMyMapTenants(body: unknown): { id: string; name: string }[];
+
+export function fetchMyMapTenants(options?: { baseUrl?: string }): Promise<{ id: string; name: string }[]>;
+
 export function fetchMapViews(options?: { baseUrl?: string; tenantId?: string; date?: string }): Promise<MapViewList>;
 
 export function dateOptionsInWindow(window: { min: string; max: string } | null, days?: number, from?: Date): string[];
