@@ -655,3 +655,70 @@ export async function discoverAllServices({
 
   return result;
 }
+
+/**
+ * Picks the events services (e.g. Sieve) that offer map views.
+ * A service qualifies when it is an events service and advertises the `maps` capability.
+ * @param {any[]} services Tunnus discovery entries
+ * @returns {{ id: string; name: string; url: string; endpoint_url: string; venue?: string; source: 'discovered'; auth?: ServiceAuth; metadata?: Record<string, unknown> }[]}
+ */
+export function selectMapSources(services) {
+  const sources = [];
+  const seenUrls = new Set();
+  for (const s of Array.isArray(services) ? services : []) {
+    if (!s || typeof s !== "object") continue;
+    const serviceType = typeof s.type === "string" ? s.type.toLowerCase() : "";
+    if (serviceType !== "events" && serviceType !== "katrina") continue;
+    const caps = Array.isArray(s.capabilities) ? s.capabilities : [];
+    if (!caps.includes("maps")) continue;
+    const norm = normalizeGatewayUrl(s.endpoint_url || s.url);
+    if (!norm || seenUrls.has(norm)) continue;
+    seenUrls.add(norm);
+    const mapTenants = Array.isArray(s.metadata?.maps?.tenants)
+      ? s.metadata.maps.tenants
+          .filter((t) => t && typeof t.tenant === "string")
+          .map((t) => ({ id: t.tenant, name: String(t.name || t.tenant) }))
+      : [];
+    sources.push({
+      id: String(s.id || norm),
+      name: String(s.name || s.id || "Sieve"),
+      url: norm,
+      endpoint_url: norm,
+      venue: typeof s.venue === "string" ? s.venue : undefined,
+      source: "discovered",
+      auth: s.auth && typeof s.auth === "object" ? s.auth : undefined,
+      metadata: s.metadata && typeof s.metadata === "object" ? s.metadata : undefined,
+      mapTenants,
+    });
+  }
+  return sources;
+}
+
+/**
+ * Finds events services with map views through Tunnus discovery (`type=events`, capability `maps`).
+ * Returns an empty list when discovery is unavailable; map views then simply have no source.
+ * @param {Object} [options]
+ * @param {string} [options.discoveryUrl]
+ * @param {typeof fetch} [options.fetch]
+ * @param {AbortSignal} [options.signal]
+ */
+export async function listMapSources({
+  discoveryUrl = CONFIG.piDiscoveryUrl || CONFIG.tunnusUrl,
+  fetch: fetchFn = globalThis.fetch,
+  signal,
+} = {}) {
+  const normalizedDiscovery = normalizeGatewayUrl(discoveryUrl);
+  if (!normalizedDiscovery || typeof fetchFn !== "function") return [];
+  try {
+    const token = await getBearerToken().catch(() => null);
+    const headers = { Accept: "application/json" };
+    if (token) headers["Authorization"] = `Bearer ${token}`;
+    const res = await fetchFn(`${normalizedDiscovery}/api/v1/discovery?type=events`, { method: "GET", headers, signal });
+    if (!res.ok) return [];
+    const data = await res.json();
+    const services = Array.isArray(data?.services) ? data.services : Array.isArray(data?.items) ? data.items : Array.isArray(data) ? data : [];
+    return selectMapSources(services);
+  } catch {
+    return [];
+  }
+}
