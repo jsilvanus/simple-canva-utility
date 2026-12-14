@@ -117,6 +117,11 @@ async function getPublishConfiguration(): Promise<GetPublishConfigurationRespons
     if (piStatic) outputTypes.push(outputTypeFor(piStatic));
   }
 
+  // PiGraphics (Keskuskirkko ATEM) is a fixed stream target. No Pi service advertises it in discovery, so it is
+  // listed here whenever discovery is up; before this it was only added in the offline fallback and never showed.
+  const atemStatic = getTargets({ signageUrl: CONFIG.signageUrl }).find((t) => t.id === "pigraphics-stream");
+  if (atemStatic && !outputTypes.some((o) => o.id === atemStatic.id)) outputTypes.push(outputTypeFor(atemStatic));
+
   // Sissi lists one target per service (screens, web views): the screen or playlist is chosen in the settings.
   const sissiServicesSeen = new Set<string>();
   for (const dt of discoveredTargets) {
