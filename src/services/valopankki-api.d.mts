@@ -195,7 +195,7 @@ export function listValopankkiCollections(
 ): Promise<ValopankkiCollection[]>;
 
 export function createValopankkiCollection(
-  options: ValopankkiRequestOptions & { name: string }
+  options: ValopankkiRequestOptions & { name: string; description?: string; isPrivate?: boolean }
 ): Promise<ValopankkiCollection>;
 
 export function searchValopankkiAssets(

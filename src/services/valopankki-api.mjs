@@ -268,13 +268,15 @@ export async function listValopankkiCollections({
 }
 
 /**
- * Creates a shared collection in the caller's parish (`POST /api/canva/v1/collections`, body `{ name, description }`).
+ * Creates a collection (`POST /api/canva/v1/collections`, body `{ name, description, isPrivate }`). Shared (`isPrivate` false)
+ * needs editor right; private is owned by the caller and needs viewer right.
  * A duplicate name (409 COLLECTION_NAME_TAKEN) returns the existing collection, so the picker can select it.
  * A blank name is rejected before any request is made.
  */
 export async function createValopankkiCollection({
   name,
   description = "",
+  isPrivate = false,
   valopankkiUrl,
   parishSlug,
   fetch: fetchFn = globalThis.fetch,
@@ -287,7 +289,7 @@ export async function createValopankkiCollection({
   const res = await fetchFn(`${apiBase}/collections`, {
     method: "POST",
     headers,
-    body: JSON.stringify({ name: trimmed, description }),
+    body: JSON.stringify({ name: trimmed, description, isPrivate: Boolean(isPrivate) }),
     signal,
   });
   const data = await res.json().catch(() => null);

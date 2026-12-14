@@ -102,6 +102,7 @@ export function SettingsUi({ invocationContext, updatePublishSettings, registerO
   const [sipsiSuggestedTags, setSipsiSuggestedTags] = useState<string[]>([]);
   const [newCollectionOpen, setNewCollectionOpen] = useState<boolean>(false);
   const [newCollectionName, setNewCollectionName] = useState<string>("");
+  const [newCollectionPrivate, setNewCollectionPrivate] = useState<boolean>(false);
   const [creatingCollection, setCreatingCollection] = useState<boolean>(false);
   const [collectionError, setCollectionError] = useState<string | null>(null);
   const [tagDraft, setTagDraft] = useState<string>("");
@@ -614,7 +615,7 @@ export function SettingsUi({ invocationContext, updatePublishSettings, registerO
                     label:
                       c.isPrivate || c.type === "personal" || c.type === "private"
                         ? intl.formatMessage(
-                            { defaultMessage: "{name} (Private)", description: "Private Valopankki collection label suffix" },
+                            { defaultMessage: "{name} (private)", description: "Private Valopankki collection label suffix" },
                             { name: c.name },
                           )
                         : c.name,
@@ -630,6 +631,11 @@ export function SettingsUi({ invocationContext, updatePublishSettings, registerO
                 label={intl.formatMessage({ defaultMessage: "New collection name", description: "Name prompt for a new Valopankki collection" })}
                 value={newCollectionName}
                 control={(props) => <TextInput {...props} value={newCollectionName} onChange={setNewCollectionName} />}
+              />
+              <Checkbox
+                label={intl.formatMessage({ defaultMessage: "Private: only I can see and use this collection", description: "Toggle that makes a new Valopankki collection private to the signed-in person" })}
+                checked={newCollectionPrivate}
+                onChange={(_, checked) => setNewCollectionPrivate(checked)}
               />
               {collectionError && (
                 <Alert tone="critical" onDismiss={() => setCollectionError(null)}>
@@ -647,17 +653,18 @@ export function SettingsUi({ invocationContext, updatePublishSettings, registerO
                       const url = settings.valopankki?.valopankkiUrl || valopankkiInstances[0]?.endpoint_url || CONFIG.valopankkiUrl;
                       setCreatingCollection(true);
                       setCollectionError(null);
-                      void createValopankkiCollection({ name: newCollectionName, valopankkiUrl: url })
+                      void createValopankkiCollection({ name: newCollectionName, isPrivate: newCollectionPrivate, valopankkiUrl: url })
                         .then((col) => {
-                          setValopankkiCollections((prev) => [...prev, col]);
+                          setValopankkiCollections((prev) => (prev.some((c) => c.id === col.id) ? prev : [...prev, col]));
                           update({
                             valopankki: {
                               ...settings.valopankki,
                               collectionId: col.id,
-                              isPrivate: Boolean(col.isPrivate || col.type === "personal" || col.type === "private"),
+                              isPrivate: Boolean(col.isPrivate ?? newCollectionPrivate),
                             },
                           });
                           setNewCollectionName("");
+                          setNewCollectionPrivate(false);
                           setNewCollectionOpen(false);
                         })
                         .catch((err) => setCollectionError(err instanceof Error ? err.message : String(err)))
@@ -673,6 +680,7 @@ export function SettingsUi({ invocationContext, updatePublishSettings, registerO
                     onClick={() => {
                       setNewCollectionOpen(false);
                       setNewCollectionName("");
+                      setNewCollectionPrivate(false);
                       setCollectionError(null);
                     }}
                   >
