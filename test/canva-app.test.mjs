@@ -397,7 +397,7 @@ test("anno-api resolveGloriaPatri returns empty string during Lent and text othe
   );
 });
 
-test("anno-api getDate sends local=true and uses localAnnoUrl when configured", async () => {
+test("anno-api getDate sends local=true and uses the given provider baseUrl", async () => {
   const { getDate } = await import("../src/services/anno-api.mjs");
   const { isLocalAnnoService } = await import("../src/services/pi-discovery.mjs");
   assert.equal(isLocalAnnoService({ type: "anno-api", capabilities: ["church_year", "local_texts"] }), true);

@@ -232,9 +232,10 @@ async function annoRequest(path, { baseUrl = CONFIG.annoUrl, fetch: fetchFn = gl
   }
 }
 
-function resolveAnnoBaseUrl(local, baseUrl) {
+function resolveAnnoBaseUrl(_local, baseUrl) {
+  // A local provider is an Anno instance too: callers pass its baseUrl (from discovery) and local=true.
   if (baseUrl !== undefined) return baseUrl;
-  return local ? CONFIG.localAnnoUrl || CONFIG.annoUrl : CONFIG.annoUrl;
+  return CONFIG.annoUrl;
 }
 
 export async function getToday({ cycles = false, local = false, baseUrl, ...opts } = {}) {

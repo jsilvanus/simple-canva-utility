@@ -7,7 +7,6 @@ export const CONFIG: Readonly<{
   signageUrl: string;
   signagePushKey: string;
   annoUrl: string;
-  localAnnoUrl: string;
   valopankkiUrl: string;
   katrinaUrl: string;
   tunnusUrl: string;
@@ -23,7 +22,6 @@ export function saveRuntimeSettings(settings: {
   signageUrl?: string;
   signagePushKey?: string;
   annoUrl?: string;
-  localAnnoUrl?: string;
   valopankkiUrl?: string;
   katrinaUrl?: string;
   piDiscoveryUrl?: string;

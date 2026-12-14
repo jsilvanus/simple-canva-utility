@@ -17,6 +17,8 @@ export async function loadConnectionSummary({ intent = "design" } = {}) {
       signageServices: [],
       valopankkiServices: [],
       annoServices: [],
+      annoOfficialServices: [],
+      annoLocalServices: [],
       saarnavideoServices: [],
       printServices: [],
       eventsServices: [],
@@ -74,13 +76,24 @@ function extractNames(items) {
   }
 
   const eventsCount = catalog.eventsServices?.length || 0;
-  const annoCount = catalog.annoServices?.length || 0;
+  const annoOfficial = catalog.annoOfficialServices || [];
+  const annoLocal = catalog.annoLocalServices || [];
   const valopankkiCount = catalog.valopankkiServices?.length || 0;
 
   return [
     { key: "pi", symbol: "🖥", label: "Pi Library", count: piCount, connected: piCount > 0, names: piNames },
     { key: "events", symbol: "📅", label: "Events (Katrina)", count: eventsCount, connected: eventsCount > 0, names: extractNames(catalog.eventsServices) },
-    { key: "anno", symbol: "⛪", label: "Church Year (Anno)", count: annoCount, connected: annoCount > 0, names: extractNames(catalog.annoServices) },
+    { key: "anno", symbol: "⛪", label: "Church Year (official)", count: annoOfficial.length, connected: annoOfficial.length > 0, names: extractNames(annoOfficial) },
+    ...(annoLocal.length > 0
+      ? annoLocal.map((s, i) => ({
+          key: `anno-local-${s.id || i}`,
+          symbol: "⛪",
+          label: "Church Year (local)",
+          count: 1,
+          connected: true,
+          names: extractNames([s]),
+        }))
+      : [{ key: "anno-local", symbol: "⛪", label: "Church Year (local)", count: 0, connected: false, names: [] }]),
     { key: "valopankki", symbol: "🖼", label: "Valopankki", count: valopankkiCount, connected: valopankkiCount > 0, names: extractNames(catalog.valopankkiServices) },
   ];
 }

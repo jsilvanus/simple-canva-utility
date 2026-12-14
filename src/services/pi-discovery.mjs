@@ -545,7 +545,7 @@ export async function listDiscoveredExportTargets({
  */
 export function isLocalAnnoService(service) {
   const caps = Array.isArray(service?.capabilities) ? service.capabilities : [];
-  return caps.includes("local_texts") || service?.metadata?.source === "local";
+  return caps.includes("church_year_local") || caps.includes("local_texts") || service?.metadata?.source === "local";
 }
 
 export async function discoverAllServices({
@@ -559,6 +559,8 @@ export async function discoverAllServices({
     signageServices: [],
     valopankkiServices: [],
     annoServices: [],
+    annoOfficialServices: [],
+    annoLocalServices: [],
     saarnavideoServices: [],
     printServices: [],
     eventsServices: [],
@@ -626,8 +628,11 @@ export async function discoverAllServices({
       if (type === "valopankki" || caps.includes("asset_library") || caps.includes("media_bank")) {
         result.valopankkiServices.push(service);
       }
-      if (type === "anno" || type === "anno-api" || type === "vuosi" || caps.includes("church_year")) {
+      if (type === "anno" || type === "anno-api" || type === "vuosi" || caps.includes("church_year") || caps.includes("church_year_local")) {
         result.annoServices.push(service);
+        // Source decides the group: local providers (church_year_local / source "local") are kept apart from official ones.
+        if (isLocalAnnoService(service)) result.annoLocalServices.push(service);
+        else result.annoOfficialServices.push(service);
       }
       if (type === "events" || type === "katrina" || caps.includes("events") || (caps.includes("calendar") && type !== "anno" && type !== "anno-api" && type !== "vuosi")) {
         result.eventsServices.push(service);
