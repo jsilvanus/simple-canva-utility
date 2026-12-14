@@ -67,6 +67,25 @@ export async function getBearerToken() {
   return (await getTunnusToken()) || (await getCanvaUserToken());
 }
 
+/** Thrown when a publish is attempted without a Tunnus sign-in. Publishing always needs the person's own token. */
+export class SignInRequiredError extends Error {
+  constructor(message = "Sign in with Tunnus before publishing.") {
+    super(message);
+    this.name = "SignInRequiredError";
+    this.status = 401;
+  }
+}
+
+/**
+ * The Tunnus token for a publish. Unlike getBearerToken there is no fallback to the Canva team token or
+ * a key from Settings: the gateway takes the creator from this token's subject only.
+ */
+export async function requireTunnusToken() {
+  const token = await getTunnusToken();
+  if (!token) throw new SignInRequiredError();
+  return token;
+}
+
 /** Opens the Tunnus login in Canva's popup. Resolves true when the person signed in. */
 export async function signIn() {
   const oauth = await oauthClient();

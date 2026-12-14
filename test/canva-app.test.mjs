@@ -1,4 +1,5 @@
 import { test, beforeEach, afterEach } from "node:test";
+import { setOauthClient, resetOauthClient } from "../src/services/auth.mjs";
 import assert from "node:assert/strict";
 import { CONFIG } from "../src/config.mjs";
 import { isRunningInCanva, exportDesignPages } from "../src/services/canva-sdk.mjs";
@@ -21,6 +22,8 @@ import {
 } from "../src/services/gateway-api.mjs";
 
 beforeEach(() => {
+  // Publishing needs a Tunnus sign-in; the tests sign in as a fixed person.
+  setOauthClient({ getAccessToken: async () => ({ token: "tunnus-token" }) });
   // Use instant mock fetch during unit tests to avoid network timeouts
   setFetchImpl(async (url, init = {}) => {
     const rawPath = new URL(url).pathname;
@@ -119,6 +122,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  resetOauthClient();
   resetFetchImpl();
 });
 
@@ -191,6 +195,28 @@ test("waitForTask gives up on an unknown task and survives a short network break
   });
   const done = await waitForTask("t", { sleep: async () => {} });
   assert.strictEqual(done.state, "ready");
+});
+
+test("pushContent refuses without a Tunnus sign-in and sends nothing", async () => {
+  setOauthClient({ getAccessToken: async () => ({ token: null }) });
+  let called = false;
+  setFetchImpl(async () => {
+    called = true;
+    return new Response("{}", { status: 202, headers: { "Content-Type": "application/json" } });
+  });
+  await assert.rejects(pushContent({ title: "A", pages: [{ pageNumber: 1, url: "x" }] }), (e) => e.name === "SignInRequiredError");
+  assert.equal(called, false);
+});
+
+test("pushContent sends only the Tunnus token, never the Settings key", async () => {
+  let headers = null;
+  setFetchImpl(async (url, init = {}) => {
+    headers = init.headers;
+    return new Response(JSON.stringify({ taskId: "t", presentationId: "p", state: "queued", ready: false, success: true }), { status: 202, headers: { "Content-Type": "application/json" } });
+  });
+  await pushContent({ title: "A", pages: [{ pageNumber: 1, url: "x" }] });
+  assert.equal(headers.Authorization, "Bearer tunnus-token");
+  assert.equal(headers["X-Api-Key"], undefined);
 });
 
 test("in dev mode without a gateway the push is simulated as a task that progresses to ready", async () => {
