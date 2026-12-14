@@ -4,6 +4,7 @@ import { Alert, Badge, Box, Button, Columns, Column, FormField, Rows, Text, Text
 import { CONFIG, saveRuntimeSettings, clearRuntimeSettings, normalizeGatewayUrl } from "../config.mjs";
 import { discoverAllServices } from "../services/pi-discovery.mjs";
 import type { DiscoveryCatalog, DiscoveredService } from "../services/pi-discovery.d.mts";
+import { discoveryServiceLabel } from "../services/service-labels.mjs";
 
 /**
  * Simplified Discovery-only Settings (Design Intent only).
@@ -83,11 +84,11 @@ export function SettingsForm({ onClose, onSaved }: { onClose?: () => void; onSav
   const groups: { title: string; items: DiscoveredService[] }[] = catalog
     ? [
         { title: intl.formatMessage({ defaultMessage: "Pi", description: "Discovery report group" }), items: catalog.piGateways },
-        { title: intl.formatMessage({ defaultMessage: "Info screens & Web views (Sissi)", description: "Discovery report group" }), items: catalog.signageServices },
-        { title: intl.formatMessage({ defaultMessage: "Print service (SiPSi)", description: "Discovery report group" }), items: catalog.printServices },
+        { title: intl.formatMessage({ defaultMessage: "Sissi", description: "Discovery report group" }), items: catalog.signageServices },
+        { title: intl.formatMessage({ defaultMessage: "Sipsi", description: "Discovery report group" }), items: catalog.printServices },
         { title: intl.formatMessage({ defaultMessage: "Valopankki", description: "Discovery report group" }), items: catalog.valopankkiServices },
-        { title: intl.formatMessage({ defaultMessage: "Church Year (Anno)", description: "Discovery report group" }), items: catalog.annoServices },
-        { title: intl.formatMessage({ defaultMessage: "Events (Katrina)", description: "Discovery report group" }), items: catalog.eventsServices },
+        { title: intl.formatMessage({ defaultMessage: "Kirkkovuosi", description: "Discovery report group" }), items: catalog.annoServices },
+        { title: intl.formatMessage({ defaultMessage: "Sieve", description: "Discovery report group" }), items: catalog.eventsServices },
       ]
     : [];
 
@@ -146,7 +147,7 @@ export function SettingsForm({ onClose, onSaved }: { onClose?: () => void; onSav
                   </Column>
                 </Columns>
                 {g.items.map((svc) => {
-                  const svcLabel = `${svc.name || svc.id} (${svc.endpoint_url || svc.url})`;
+                  const svcLabel = discoveryServiceLabel(svc);
                   return (
                     <Text key={svc.id} size="small" tone="secondary">
                       {svcLabel}

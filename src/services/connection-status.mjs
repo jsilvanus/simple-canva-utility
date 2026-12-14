@@ -1,5 +1,6 @@
 import { discoverAllServices, listDiscoveredExportTargets, listPiSystems } from "./pi-discovery.mjs";
 import { getGatewayStatus } from "./gateway-api.mjs";
+import { discoveryServiceLabel } from "./service-labels.mjs";
 
 /**
  * Fetches live connection counts for Design Intent and Publishing Intent indicators.
@@ -69,31 +70,21 @@ function extractNames(items) {
 
     return [
       { key: "pi", symbol: "🖥", label: "Pi Library", count: piCount, connected: piCount > 0, names: piNames },
-      { key: "screens", symbol: "📺", label: "Info screens (Sissi)", count: infoScreens.length, connected: infoScreens.length > 0, names: extractNames(infoScreens) },
-      { key: "views", symbol: "🌐", label: "Web views (Sissi)", count: webViews.length, connected: webViews.length > 0, names: extractNames(webViews) },
-      { key: "print", symbol: "🖨", label: "Print service (SiPSi)", count: printCount, connected: printCount > 0, names: printNames },
+      { key: "screens", symbol: "📺", label: "Sissi - Infonäytöt", count: infoScreens.length, connected: infoScreens.length > 0, names: extractNames(infoScreens) },
+      { key: "views", symbol: "🌐", label: "Sissi - Verkkonäkymät", count: webViews.length, connected: webViews.length > 0, names: extractNames(webViews) },
+      { key: "print", symbol: "🖨", label: "Sipsi (Esitteet)", count: printCount, connected: printCount > 0, names: printNames },
     ];
   }
 
   const eventsCount = catalog.eventsServices?.length || 0;
-  const annoOfficial = catalog.annoOfficialServices || [];
-  const annoLocal = catalog.annoLocalServices || [];
+  // One church-year row: official and local Anno services together, so a discovered Anno always counts.
+  const annoAll = [...new Map([...(catalog.annoOfficialServices || []), ...(catalog.annoLocalServices || []), ...(catalog.annoServices || [])].map((s, i) => [s.id || s.url || i, s])).values()];
   const valopankkiCount = catalog.valopankkiServices?.length || 0;
 
   return [
     { key: "pi", symbol: "🖥", label: "Pi Library", count: piCount, connected: piCount > 0, names: piNames },
-    { key: "events", symbol: "📅", label: "Events (Katrina)", count: eventsCount, connected: eventsCount > 0, names: extractNames(catalog.eventsServices) },
-    { key: "anno", symbol: "⛪", label: "Church Year (official)", count: annoOfficial.length, connected: annoOfficial.length > 0, names: extractNames(annoOfficial) },
-    ...(annoLocal.length > 0
-      ? annoLocal.map((s, i) => ({
-          key: `anno-local-${s.id || i}`,
-          symbol: "⛪",
-          label: "Church Year (local)",
-          count: 1,
-          connected: true,
-          names: extractNames([s]),
-        }))
-      : [{ key: "anno-local", symbol: "⛪", label: "Church Year (local)", count: 0, connected: false, names: [] }]),
-    { key: "valopankki", symbol: "🖼", label: "Valopankki", count: valopankkiCount, connected: valopankkiCount > 0, names: extractNames(catalog.valopankkiServices) },
+    { key: "events", symbol: "📅", label: "Sieve (Events)", count: eventsCount, connected: eventsCount > 0, names: catalog.eventsServices?.map(discoveryServiceLabel).filter(Boolean) ?? [] },
+    { key: "anno", symbol: "⛪", label: "Kirkkovuosi (virallinen)", count: annoAll.length, connected: annoAll.length > 0, names: annoAll.map(discoveryServiceLabel).filter(Boolean) },
+    { key: "valopankki", symbol: "🖼", label: "Valopankki", count: valopankkiCount, connected: valopankkiCount > 0, names: catalog.valopankkiServices?.map(discoveryServiceLabel).filter(Boolean) ?? [] },
   ];
 }

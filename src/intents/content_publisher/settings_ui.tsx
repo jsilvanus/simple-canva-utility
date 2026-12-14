@@ -16,7 +16,7 @@ import { clearOverwriteTarget, getOverwriteTarget } from "../../services/gateway
 import type { OverwriteTarget } from "../../services/gateway-api.mjs";
 import { listDiscoveredExportTargets, listValopankkiInstances } from "../../services/pi-discovery.mjs";
 import type { DiscoveredExportTarget, ValopankkiInstance } from "../../services/pi-discovery.d.mts";
-import { listValopankkiCollections, getTrackedDesignAssets } from "../../services/valopankki-api.mjs";
+import { createValopankkiCollection, listValopankkiCollections, getTrackedDesignAssets } from "../../services/valopankki-api.mjs";
 import type { TrackedDesignAsset, ValopankkiCollection } from "../../services/valopankki-api.d.mts";
 import { listScreens, listViews } from "../../services/signage-api.mjs";
 import { listSipsiTags } from "../../services/sipsi-api.mjs";
@@ -75,6 +75,9 @@ function extractSelectionDesignId(outputType: OutputType | undefined): string {
  * Publish settings: a name and either signage options (screen, enable now, seconds) or the date /
  * permanent-asset fields for the Pi targets.
  */
+/** Picker value that opens the "+ Add new collection" form instead of selecting a collection. */
+const NEW_COLLECTION = "__new_collection__";
+
 export function SettingsUi({ invocationContext, updatePublishSettings, registerOnContextChange }: RenderSettingsUiRequest) {
   const intl = useIntl();
   const [settings, setSettings] = useState<PublishSettingsData>(() => ({
@@ -97,6 +100,10 @@ export function SettingsUi({ invocationContext, updatePublishSettings, registerO
   const [valopankkiCollections, setValopankkiCollections] = useState<ValopankkiCollection[]>([]);
   const [trackedValopankkiAssets, setTrackedValopankkiAssets] = useState<TrackedDesignAsset[]>([]);
   const [sipsiSuggestedTags, setSipsiSuggestedTags] = useState<string[]>([]);
+  const [newCollectionOpen, setNewCollectionOpen] = useState<boolean>(false);
+  const [newCollectionName, setNewCollectionName] = useState<string>("");
+  const [creatingCollection, setCreatingCollection] = useState<boolean>(false);
+  const [collectionError, setCollectionError] = useState<string | null>(null);
   const [tagDraft, setTagDraft] = useState<string>("");
   const [showAllTags, setShowAllTags] = useState<boolean>(false);
   const [connections, setConnections] = useState<ConnectionItem[]>([
@@ -586,6 +593,11 @@ export function SettingsUi({ invocationContext, updatePublishSettings, registerO
                 stretch
                 disabled={isOverwriting}
                 onChange={(collectionId) => {
+                  if (collectionId === NEW_COLLECTION) {
+                    setNewCollectionOpen(true);
+                    setCollectionError(null);
+                    return;
+                  }
                   const col = valopankkiCollections.find((c) => c.id === collectionId);
                   const colIsPrivate = Boolean(col?.isPrivate || col?.type === "personal" || col?.type === "private");
                   update({
@@ -596,19 +608,80 @@ export function SettingsUi({ invocationContext, updatePublishSettings, registerO
                     },
                   });
                 }}
-                options={valopankkiCollections.map((c) => ({
-                  value: c.id,
-                  label:
-                    c.isPrivate || c.type === "personal" || c.type === "private"
-                      ? intl.formatMessage(
-                          { defaultMessage: "{name} (Private)", description: "Private Valopankki collection label suffix" },
-                          { name: c.name },
-                        )
-                      : c.name,
-                }))}
+                options={[
+                  ...valopankkiCollections.map((c) => ({
+                    value: c.id,
+                    label:
+                      c.isPrivate || c.type === "personal" || c.type === "private"
+                        ? intl.formatMessage(
+                            { defaultMessage: "{name} (Private)", description: "Private Valopankki collection label suffix" },
+                            { name: c.name },
+                          )
+                        : c.name,
+                  })),
+                  { value: NEW_COLLECTION, label: intl.formatMessage({ defaultMessage: "+ Add new collection", description: "Valopankki collection picker option that creates a collection" }) },
+                ]}
               />
             )}
           />
+          {newCollectionOpen && (
+            <Rows spacing="1u">
+              <FormField
+                label={intl.formatMessage({ defaultMessage: "New collection name", description: "Name prompt for a new Valopankki collection" })}
+                value={newCollectionName}
+                control={(props) => <TextInput {...props} value={newCollectionName} onChange={setNewCollectionName} />}
+              />
+              {collectionError && (
+                <Alert tone="critical" onDismiss={() => setCollectionError(null)}>
+                  {collectionError}
+                </Alert>
+              )}
+              <Columns spacing="1u">
+                <Column>
+                  <Button
+                    variant="primary"
+                    stretch
+                    loading={creatingCollection}
+                    disabled={creatingCollection || newCollectionName.trim().length === 0}
+                    onClick={() => {
+                      const url = settings.valopankki?.valopankkiUrl || valopankkiInstances[0]?.endpoint_url || CONFIG.valopankkiUrl;
+                      setCreatingCollection(true);
+                      setCollectionError(null);
+                      void createValopankkiCollection({ name: newCollectionName, valopankkiUrl: url })
+                        .then((col) => {
+                          setValopankkiCollections((prev) => [...prev, col]);
+                          update({
+                            valopankki: {
+                              ...settings.valopankki,
+                              collectionId: col.id,
+                              isPrivate: Boolean(col.isPrivate || col.type === "personal" || col.type === "private"),
+                            },
+                          });
+                          setNewCollectionName("");
+                          setNewCollectionOpen(false);
+                        })
+                        .catch((err) => setCollectionError(err instanceof Error ? err.message : String(err)))
+                        .finally(() => setCreatingCollection(false));
+                    }}
+                  >
+                    {intl.formatMessage({ defaultMessage: "Create collection", description: "Button that creates a Valopankki collection" })}
+                  </Button>
+                </Column>
+                <Column width="content">
+                  <Button
+                    variant="tertiary"
+                    onClick={() => {
+                      setNewCollectionOpen(false);
+                      setNewCollectionName("");
+                      setCollectionError(null);
+                    }}
+                  >
+                    {intl.formatMessage({ defaultMessage: "Cancel", description: "Cancel creating a Valopankki collection" })}
+                  </Button>
+                </Column>
+              </Columns>
+            </Rows>
+          )}
         </div>
       )}
 

@@ -3,13 +3,8 @@ import { useIntl } from "react-intl";
 import { Alert, Badge, Box, Column, Columns, FormField, Grid, ImageCard, NumberInput, Placeholder, Rows, Text } from "@canva/app-ui-kit";
 import type { OutputType, Preview, PreviewMedia, RenderPreviewUiRequest } from "@canva/intents/content";
 import { CONFIG } from "../../config.mjs";
-import { loadAccount, signIn, signOut } from "../../services/auth.mjs";
-import type { Account } from "../../services/auth.mjs";
-import { loadConnectionSummary } from "../../services/connection-status.mjs";
-import type { ConnectionItem } from "../../services/connection-status.mjs";
 import { listDiscoveredExportTargets } from "../../services/pi-discovery.mjs";
 import type { DiscoveredExportTarget } from "../../services/pi-discovery.d.mts";
-import { ConnectionIndicator } from "../../app/connection_indicator";
 import { listScreens, listViews } from "../../services/signage-api.mjs";
 import type { SignageScreen } from "../../services/signage-api.mjs";
 import { decodePublishRef, encodeSignageSettings, parseSignageSettings, targetById } from "../publish-targets.mjs";
@@ -40,23 +35,10 @@ export function PreviewUi({ invocationContext, registerOnPreviewChange }: Render
   const [screens, setScreens] = useState<SignageScreen[]>([]);
   const [localSecondsByPage, setLocalSecondsByPage] = useState<Record<string, number> | null>(null);
   const [discoveredTargets, setDiscoveredTargets] = useState<DiscoveredExportTarget[]>([]);
-  const [account, setAccount] = useState<Account>({ state: "off", name: "", rights: [], canWrite: true, canOperate: true });
-  const [signingIn, setSigningIn] = useState(false);
-  const [connections, setConnections] = useState<ConnectionItem[]>([
-    { key: "pi", symbol: "🖥", label: intl.formatMessage({ defaultMessage: "Pi Library", description: "Connection label for Pi Library" }), count: 0, connected: false },
-    { key: "screens", symbol: "📺", label: intl.formatMessage({ defaultMessage: "Info screens (Sissi)", description: "Connection label for Sissi info screens" }), count: 0, connected: false },
-    { key: "views", symbol: "🌐", label: intl.formatMessage({ defaultMessage: "Web views (Sissi)", description: "Connection label for Sissi web views" }), count: 0, connected: false },
-    { key: "print", symbol: "🖨", label: intl.formatMessage({ defaultMessage: "Print service (SiPSi)", description: "Connection label for SiPSi print service" }), count: 0, connected: false },
-  ]);
-
   useEffect(() => {
     void listDiscoveredExportTargets()
       .then((list) => setDiscoveredTargets(list))
       .catch(() => {});
-    void loadConnectionSummary({ intent: "publish" })
-      .then((items) => setConnections(items))
-      .catch(() => {});
-    void loadAccount().then(setAccount).catch(() => {});
   }, []);
 
   useEffect(() => registerOnPreviewChange((next) => setState(next)), [registerOnPreviewChange]);
@@ -248,24 +230,6 @@ export function PreviewUi({ invocationContext, registerOnPreviewChange }: Render
           })}
         </Grid>
 
-        <Box paddingTop="1u">
-          <ConnectionIndicator
-            connections={connections}
-            placement="bottom-left"
-            account={account}
-            signingIn={signingIn}
-            signInLabel={CONFIG.signInLabel}
-            onSignIn={() => {
-              setSigningIn(true);
-              void signIn()
-                .then(() => loadAccount().then(setAccount))
-                .finally(() => setSigningIn(false));
-            }}
-            onSignOut={() => {
-              void signOut().then(() => loadAccount().then(setAccount));
-            }}
-          />
-        </Box>
       </Rows>
     </Box>
   );

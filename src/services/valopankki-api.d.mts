@@ -194,6 +194,10 @@ export function listValopankkiCollections(
   options?: ValopankkiRequestOptions & { type?: 'brand_kit' | 'church_year' | 'curated' | 'all' }
 ): Promise<ValopankkiCollection[]>;
 
+export function createValopankkiCollection(
+  options: ValopankkiRequestOptions & { name: string }
+): Promise<ValopankkiCollection>;
+
 export function searchValopankkiAssets(
   options?: SearchValopankkiOptions
 ): Promise<ValopankkiAssetsResponse>;

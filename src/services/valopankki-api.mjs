@@ -268,6 +268,41 @@ export async function listValopankkiCollections({
 }
 
 /**
+ * Creates a shared collection in the caller's parish (`POST /api/canva/v1/collections`, body `{ name, description }`).
+ * A duplicate name (409 COLLECTION_NAME_TAKEN) returns the existing collection, so the picker can select it.
+ * A blank name is rejected before any request is made.
+ */
+export async function createValopankkiCollection({
+  name,
+  description = "",
+  valopankkiUrl,
+  parishSlug,
+  fetch: fetchFn = globalThis.fetch,
+  signal,
+} = {}) {
+  const trimmed = String(name ?? "").trim();
+  if (!trimmed) throw new Error("Collection name is required");
+  const apiBase = resolveApiBase(valopankkiUrl);
+  const headers = { ...(await buildHeaders(parishSlug)), "Content-Type": "application/json" };
+  const res = await fetchFn(`${apiBase}/collections`, {
+    method: "POST",
+    headers,
+    body: JSON.stringify({ name: trimmed, description }),
+    signal,
+  });
+  const data = await res.json().catch(() => null);
+  if (res.status === 409 && data?.collection?.id) return data.collection;
+  if (!res.ok) {
+    throw new Error(data?.error || data?.message || `Failed to create collection: ${res.status} ${res.statusText}`);
+  }
+  const collection = data?.collection ?? data;
+  if (!collection || typeof collection.id !== "string") {
+    throw new Error("Valopankki did not return the new collection");
+  }
+  return collection;
+}
+
+/**
  * Searches and lists assets from Valopankki for the media grid.
  */
 export async function searchValopankkiAssets({
