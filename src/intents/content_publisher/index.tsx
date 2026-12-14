@@ -107,26 +107,30 @@ async function getPublishConfiguration(): Promise<GetPublishConfigurationRespons
 
   const outputTypes: OutputTypeConfiguration[] = [];
 
-  // Pi: the discovered Pi export target names the row, verbatim from discovery. Its id stays "piprogram", the
-  // gateway push. Only when discovery has no Pi target does the static offline target stand in.
-  const piTarget = discoveredTargets.find((t) => ["piprogram", "pigateway", "media-relay"].includes(t.serviceType ?? ""));
-  if (piTarget) {
-    outputTypes.push({ ...outputTypeForDiscovered(piTarget), id: "piprogram", displayName: discoveredTargetLabel(piTarget) });
+  // Pi: both Pi components come from discovery (Simer lists them as "Pi - Program|Graphics <Venue> (<Org>)").
+  // Program keeps id "piprogram" (the gateway push); graphics is "pigraphics-stream" (PiGraphics, ATEM).
+  // The static rows stand in only when discovery did not list that component (offline fallback).
+  const piTargets = discoveredTargets.filter((t) => ["piprogram", "pigateway", "media-relay"].includes(t.serviceType ?? ""));
+  const programTarget = piTargets.find((t) => t.category !== "graphics");
+  const graphicsTarget = piTargets.find((t) => t.category === "graphics");
+  if (programTarget) {
+    outputTypes.push({ ...outputTypeForDiscovered(programTarget), id: "piprogram", displayName: programTarget.name || discoveredTargetLabel(programTarget) });
   } else {
     const piStatic = getTargets({ signageUrl: CONFIG.signageUrl }).find((t) => t.id === "piprogram");
     if (piStatic) outputTypes.push(outputTypeFor(piStatic));
   }
-
-  // PiGraphics (Keskuskirkko ATEM) is a fixed stream target. No Pi service advertises it in discovery, so it is
-  // listed here whenever discovery is up; before this it was only added in the offline fallback and never showed.
-  const atemStatic = getTargets({ signageUrl: CONFIG.signageUrl }).find((t) => t.id === "pigraphics-stream");
-  if (atemStatic && !outputTypes.some((o) => o.id === atemStatic.id)) outputTypes.push(outputTypeFor(atemStatic));
+  if (graphicsTarget) {
+    outputTypes.push({ ...outputTypeForDiscovered(graphicsTarget), id: "pigraphics-stream", displayName: graphicsTarget.name || discoveredTargetLabel(graphicsTarget) });
+  } else {
+    const atemStatic = getTargets({ signageUrl: CONFIG.signageUrl }).find((t) => t.id === "pigraphics-stream");
+    if (atemStatic) outputTypes.push(outputTypeFor(atemStatic));
+  }
 
   // Sissi lists one target per service (screens, web views): the screen or playlist is chosen in the settings.
   const sissiServicesSeen = new Set<string>();
   for (const dt of discoveredTargets) {
     if (outputTypes.some((o) => o.id === dt.targetId)) continue;
-    // Pi is listed once, above, through the configured gateway push; a Pi export target from the relay is not a second entry.
+    // Pi components are listed above; a Pi export target from the relay is not a second entry.
     if (["piprogram", "pigateway", "media-relay"].includes(dt.serviceType ?? "")) continue;
     if (dt.category === "signage") {
       const key = `${dt.serviceId}:${dt.kind}`;
