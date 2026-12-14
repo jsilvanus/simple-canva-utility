@@ -14,6 +14,7 @@ export type Target = {
   documentSize?: "a4" | "a3" | "letter" | "legal" | string;
   category?: string;
   ingestUrl?: string;
+  signageBaseUrl?: string;
   auth?: any;
   targetId?: string;
   serviceId?: string;

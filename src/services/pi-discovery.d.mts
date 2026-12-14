@@ -66,6 +66,10 @@ export interface DiscoveredExportTarget {
   multiPage: boolean;
   alphaChannel: boolean;
   ingestUrl: string;
+  /** Sissi only: 'screen' for info screens, 'view' for web views (playlists). */
+  kind?: 'screen' | 'view';
+  /** Sissi only: base URL for listing screens or views (the ingest URL without /api/v1/push). */
+  signageBaseUrl?: string;
   method: string;
   auth: ServiceAuth;
   prefillRules: {
