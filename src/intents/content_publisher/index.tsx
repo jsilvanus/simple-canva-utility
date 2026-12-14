@@ -19,7 +19,7 @@ import { getTargets, targetById, validatePublishSettings, decodePublishRef, buil
 import type { Target } from "../publish-targets.mjs";
 import { isSignageTarget, publishSignageContent } from "./signage-publisher.mjs";
 import { listDiscoveredExportTargets, listValopankkiInstances } from "../../services/pi-discovery.mjs";
-import { exportTargetLabel, serviceShortName } from "../../services/service-labels.mjs";
+import { exportTargetLabel, piExportLabel, serviceShortName } from "../../services/service-labels.mjs";
 import type { DiscoveredExportTarget, ValopankkiInstance } from "../../services/pi-discovery.d.mts";
 import { SettingsUi } from "./settings_ui";
 import { PreviewUi } from "./preview_ui";
@@ -58,6 +58,9 @@ function outputTypeFor(target: Target): OutputTypeConfiguration {
  * service type; description and instance come from discovery. Without a description the discovery name stands.
  */
 function discoveredTargetLabel(target: DiscoveredExportTarget): string {
+  if (["piprogram", "pigateway", "media-relay"].includes(target.serviceType ?? "")) {
+    return piExportLabel({ description: target.description, venue: target.venue, org: target.organization });
+  }
   if (!target.description) return target.name;
   return exportTargetLabel({
     system: serviceShortName({ type: target.serviceType, name: target.serviceName }),

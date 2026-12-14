@@ -66,3 +66,13 @@ export function exportTargetLabel({ system, description, instance } = {}) {
   const base = sys && desc ? `${sys} - ${desc}` : sys || desc;
   return inst && base ? `${base} (${inst})` : base;
 }
+
+/** Pi export label: "Pi - <description>: <venue> (<org>)", e.g. "Pi - AV-järjestelmä: Keskuskirkko (Riihimäen seurakunta)". */
+export function piExportLabel({ description, venue, org } = {}) {
+  const desc = String(description ?? "").trim();
+  const place = String(venue ?? "").trim();
+  const inst = String(org ?? "").trim();
+  const head = desc ? `Pi - ${desc}` : "Pi";
+  const withVenue = place ? `${head}: ${place}` : head;
+  return inst ? `${withVenue} (${inst})` : withVenue;
+}
