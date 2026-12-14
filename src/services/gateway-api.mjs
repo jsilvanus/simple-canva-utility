@@ -1,5 +1,5 @@
 import { CONFIG } from "../config.mjs";
-import { getBearerToken } from "./auth.mjs";
+import { getBearerToken, requireTunnusToken } from "./auth.mjs";
 
 /**
  * Custom error class for Pi Gateway API errors.
@@ -28,11 +28,16 @@ export function resetFetchImpl() {
  * token when there is one, otherwise the
  * key from Settings or the build (outside Canva, e.g. a browser test).
  */
-async function getHeaders() {
+async function getHeaders(options = {}) {
   const headers = {
     "Content-Type": "application/json",
     Accept: "application/json",
   };
+  if (options.tunnusToken) {
+    // A publish: the Tunnus token only, never the team token or the Settings key.
+    headers["Authorization"] = `Bearer ${options.tunnusToken}`;
+    return headers;
+  }
   const userToken = await getBearerToken();
   if (userToken) {
     headers["Authorization"] = `Bearer ${userToken}`;
@@ -57,7 +62,7 @@ async function apiRequest(path, options = {}) {
     const response = await fetchFn(url, {
       ...options,
       headers: {
-        ...(await getHeaders()),
+        ...(await getHeaders(options)),
         ...(options.headers || {}),
       },
       signal: controller.signal,
@@ -181,10 +186,12 @@ export async function pushContent({
   creator = null,
   gatewayUrl = null,
 }) {
+  const tunnusToken = await requireTunnusToken();
   try {
     return await apiRequest("/api/v1/canva/push", {
       method: "POST",
       baseUrl: gatewayUrl,
+      tunnusToken,
       body: JSON.stringify({
         title,
         pages: pages.map((p) => ({

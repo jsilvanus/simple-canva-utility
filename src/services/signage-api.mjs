@@ -1,5 +1,5 @@
 import { CONFIG } from "../config.mjs";
-import { getBearerToken } from "./auth.mjs";
+import { getBearerToken, requireTunnusToken, SignInRequiredError } from "./auth.mjs";
 
 /**
  * Client for the Sissi signage service (contract: simple-smart-signage openapi/sissi-v1.yaml).
@@ -337,8 +337,11 @@ export async function pushSignage({ screenId, mode = "append", enabled = false, 
     return { pushId, taskId: pushId, state: "queued", screenId, isSimulated: true };
   }
   if (!resolveBaseUrl(options)) throw notConfigured();
+  const tunnusToken = options.getToken ? await options.getToken() : await requireTunnusToken();
+  if (!tunnusToken) throw new SignInRequiredError();
   return apiRequest("/push", {
     ...options,
+    getToken: async () => tunnusToken,
     method: "POST",
     body: JSON.stringify({
       screenId,
