@@ -1247,7 +1247,7 @@ export function PiProgramLibraryView({
             }}
             onClick={(e) => e.stopPropagation()}
           >
-            <Box background="neutralLow" borderRadius="standard">
+            <Box background="surface" borderRadius="standard">
             <Rows spacing="1.5u">
               <Columns spacing="1u" alignY="center">
                 <Column>

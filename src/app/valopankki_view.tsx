@@ -1469,7 +1469,7 @@ export function ValopankkiView({ notify }: Props) {
               boxShadow: "0 12px 32px rgba(0, 0, 0, 0.25)",
             }}
           >
-            <Box background="neutralLow" borderRadius="standard">
+            <Box background="surface" borderRadius="standard">
             <Rows spacing="1.5u">
               {selectedAsset.thumbnailUrl && (
                 <ImageCard

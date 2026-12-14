@@ -2,6 +2,22 @@ import { CONFIG, normalizeGatewayUrl } from "../config.mjs";
 import { getBearerToken } from "./auth.mjs";
 
 /**
+ * Tunnus discovery types that are never Pi systems. Sieve (events) registers
+ * with type "events" and may also advertise canva_proxy or routes.canva, so it
+ * must not leak into the Pi library through the special-case branches.
+ */
+const NON_PI_SERVICE_TYPES = new Set([
+  "events",
+  "katrina",
+  "valopankki",
+  "anno",
+  "anno-api",
+  "vuosi",
+  "print",
+  "saarnavideo",
+]);
+
+/**
  * @typedef {Object} ServiceAuth
  * @property {'none' | 'api_key' | 'bearer' | 'oidc'} type
  * @property {string} [client_id]
@@ -122,6 +138,8 @@ export async function listPiSystems({
       const seenUrls = new Set([normalizedGateway]);
       for (const entry of list) {
         if (!entry || typeof entry !== "object") continue;
+        const entryType = typeof entry.type === "string" ? entry.type.toLowerCase() : "";
+        if (NON_PI_SERVICE_TYPES.has(entryType)) continue;
 
         // 1. Check if entry is web-radio-relay (media-relay) aggregating multiple Pi systems
         const isMediaRelay =
@@ -564,6 +582,11 @@ export async function discoverAllServices({
       if (!service || typeof service !== "object") continue;
       const type = String(service.type || "").toLowerCase();
       const caps = Array.isArray(service.capabilities) ? service.capabilities : [];
+      // Events services (Sieve) are listed under events only, never as Pi, signage or print systems.
+      if (type === "events" || type === "katrina") {
+        result.eventsServices.push(service);
+        continue;
+      }
 
       if (
         type === "piprogram" ||
