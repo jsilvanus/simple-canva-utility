@@ -10,6 +10,10 @@ export function resetAuthFetchImpl(): void;
 export function getCanvaUserToken(): Promise<string | null>;
 export function getTunnusToken(options?: { forceRefresh?: boolean }): Promise<string | null>;
 export function getBearerToken(): Promise<string | null>;
+
+export class SignInRequiredError extends Error {
+  status: number;
+}
 export function signIn(): Promise<boolean>;
 export function signOut(): Promise<void>;
 export function hasRight(rights: string[] | null | undefined, right: string): boolean;

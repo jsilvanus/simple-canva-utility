@@ -4,7 +4,7 @@ import { Alert, Badge, Box, Button, Checkbox, Columns, Column, DateInput, FormFi
 import type { DateObj } from "@canva/app-ui-kit";
 import type { OutputType, RenderSettingsUiRequest, SettingsUiContext } from "@canva/intents/content";
 import { CONFIG } from "../../config.mjs";
-import { loadAccount, signIn, signOut } from "../../services/auth.mjs";
+import { loadAccount, signIn, signOut, SignInRequiredError } from "../../services/auth.mjs";
 import type { Account } from "../../services/auth.mjs";
 import { loadConnectionSummary } from "../../services/connection-status.mjs";
 import type { ConnectionItem } from "../../services/connection-status.mjs";
@@ -649,7 +649,20 @@ export function SettingsUi({ invocationContext, updatePublishSettings, registerO
                       const url = settings.valopankki?.valopankkiUrl || valopankkiInstances[0]?.endpoint_url || CONFIG.valopankkiUrl;
                       setCreatingCollection(true);
                       setCollectionError(null);
-                      void createValopankkiCollection({ name: newCollectionName, isPrivate: newCollectionPrivate, valopankkiUrl: url })
+                      const create = () => createValopankkiCollection({ name: newCollectionName, isPrivate: newCollectionPrivate, valopankkiUrl: url });
+                      // No Tunnus token yet: sign in once, then create again.
+                      const attempt = async () => {
+                        try {
+                          return await create();
+                        } catch (err) {
+                          if (err instanceof SignInRequiredError) {
+                            await signIn();
+                            return create();
+                          }
+                          throw err;
+                        }
+                      };
+                      void attempt()
                         .then((col) => {
                           setValopankkiCollections((prev) => (prev.some((c) => c.id === col.id) ? prev : [...prev, col]));
                           update({

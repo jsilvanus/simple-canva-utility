@@ -1,5 +1,5 @@
 import { CONFIG, normalizeGatewayUrl } from "../config.mjs";
-import { getBearerToken } from "./auth.mjs";
+import { getBearerToken, SignInRequiredError } from "./auth.mjs";
 import { isRunningInCanva } from "./canva-sdk.mjs";
 
 const DEFAULT_VALOPANKKI_BASE = "https://kehitys.riihimaenseurakunta.fi/valopankki";
@@ -273,6 +273,18 @@ export async function listValopankkiCollections({
  * A duplicate name (409 COLLECTION_NAME_TAKEN) returns the existing collection, so the picker can select it.
  * A blank name is rejected before any request is made.
  */
+/**
+ * Headers for a write that needs the person's own token. Throws SignInRequiredError when there is none,
+ * instead of sending the request anonymously (a 401 then hides the real cause).
+ */
+async function requireHeaders(parishSlug) {
+  const token = await getBearerToken().catch(() => null);
+  if (!token) throw new SignInRequiredError("Sign in with Tunnus to create a Valopankki collection.");
+  const headers = { Accept: "application/json", Authorization: `Bearer ${token}` };
+  if (parishSlug) headers["X-Parish-Slug"] = parishSlug;
+  return headers;
+}
+
 export async function createValopankkiCollection({
   name,
   description = "",
@@ -285,7 +297,7 @@ export async function createValopankkiCollection({
   const trimmed = String(name ?? "").trim();
   if (!trimmed) throw new Error("Collection name is required");
   const apiBase = resolveApiBase(valopankkiUrl);
-  const headers = { ...(await buildHeaders(parishSlug)), "Content-Type": "application/json" };
+  const headers = { ...(await requireHeaders(parishSlug)), "Content-Type": "application/json" };
   const res = await fetchFn(`${apiBase}/collections`, {
     method: "POST",
     headers,
@@ -295,7 +307,8 @@ export async function createValopankkiCollection({
   const data = await res.json().catch(() => null);
   if (res.status === 409 && data?.collection?.id) return data.collection;
   if (!res.ok) {
-    throw new Error(data?.error || data?.message || `Failed to create collection: ${res.status} ${res.statusText}`);
+    const detail = data?.error || data?.message || `${res.status} ${res.statusText}`.trim();
+    throw new Error(`Valopankki: ${detail} (HTTP ${res.status})`);
   }
   const collection = data?.collection ?? data;
   if (!collection || typeof collection.id !== "string") {
