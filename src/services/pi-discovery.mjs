@@ -512,6 +512,11 @@ export async function listDiscoveredExportTargets({
           multiPage: Boolean(target.multi_page),
           alphaChannel: Boolean(target.alpha_channel),
           ingestUrl: resolveExportTargetIngestUrl(target, service),
+          // Sissi marks each target as a screen or a web view; older entries fall back to the -views service id.
+          kind: target.kind === "view" || target.kind === "screen"
+            ? target.kind
+            : String(service.id || "").endsWith("-views") ? "view" : "screen",
+          signageBaseUrl: String(resolveExportTargetIngestUrl(target, service) || "").replace(/\/api\/v1\/push\/?$/, "") || undefined,
           method: target.ingest?.method || "POST",
           auth: resolveExportTargetAuth(target, service),
           prefillRules: target.prefill_rules || { extract_text: false },

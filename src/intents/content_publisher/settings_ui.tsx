@@ -227,12 +227,14 @@ export function SettingsUi({ invocationContext, updatePublishSettings, registerO
   const loadScreens = useCallback(async () => {
     setScreenList(screenListInitialState());
     try {
-      const screens = isView ? await listViews() : await listScreens();
+      // Use the instance the selected target belongs to, not the primary signage URL.
+      const baseUrl = target?.signageBaseUrl || undefined;
+      const screens = isView ? await listViews({ baseUrl }) : await listScreens({ baseUrl });
       setScreenList(screenListLoaded(screens));
     } catch (err) {
       setScreenList(screenListFailed(err));
     }
-  }, [isView]);
+  }, [isView, target?.signageBaseUrl]);
 
   useEffect(() => {
     if (isSignage) void loadScreens();
