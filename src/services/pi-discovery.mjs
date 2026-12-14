@@ -674,11 +674,6 @@ export function selectMapSources(services) {
     const norm = normalizeGatewayUrl(s.endpoint_url || s.url);
     if (!norm || seenUrls.has(norm)) continue;
     seenUrls.add(norm);
-    const mapTenants = Array.isArray(s.metadata?.maps?.tenants)
-      ? s.metadata.maps.tenants
-          .filter((t) => t && typeof t.tenant === "string")
-          .map((t) => ({ id: t.tenant, name: String(t.name || t.tenant) }))
-      : [];
     sources.push({
       id: String(s.id || norm),
       name: String(s.name || s.id || "Sieve"),
@@ -688,7 +683,6 @@ export function selectMapSources(services) {
       source: "discovered",
       auth: s.auth && typeof s.auth === "object" ? s.auth : undefined,
       metadata: s.metadata && typeof s.metadata === "object" ? s.metadata : undefined,
-      mapTenants,
     });
   }
   return sources;

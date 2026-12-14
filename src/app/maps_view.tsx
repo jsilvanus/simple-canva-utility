@@ -4,7 +4,7 @@ import { Badge, Box, Button, Column, Columns, FormField, Rows, Select, Text, Tit
 import { listMapSources } from "../services/pi-discovery.mjs";
 import type { MapSourceInstance } from "../services/pi-discovery.d.mts";
 import { importSvgIntoDesign } from "../services/canva-sdk.mjs";
-import { DEFAULT_MAP_ZOOM, dateOptionsInWindow, fetchMapSvg, fetchMapViews, svgToDataUrl } from "../services/maps-api.mjs";
+import { DEFAULT_MAP_ZOOM, dateOptionsInWindow, fetchMapSvg, fetchMapViews, fetchMyMapTenants, svgToDataUrl } from "../services/maps-api.mjs";
 import type { MapView, MapViewList } from "../services/maps-api.d.mts";
 
 type Props = {
@@ -50,10 +50,17 @@ export function MapsView({ notify }: Props) {
     void (async () => {
       try {
         const sources = await listMapSources();
+        // Only the parishes this user's token may read: the server filters, and a failure shows none.
+        const perSource = await Promise.all(
+          sources.map(async (source) => ({
+            source,
+            tenants: await fetchMyMapTenants({ baseUrl: baseUrlOf(source) }).catch(() => []),
+          })),
+        );
         if (!active) return;
         const list: ParishTarget[] = [];
-        for (const source of sources) {
-          for (const tenant of source.mapTenants) {
+        for (const { source, tenants } of perSource) {
+          for (const tenant of tenants) {
             list.push({ key: `${source.id}::${tenant.id}`, source, tenant });
           }
         }
