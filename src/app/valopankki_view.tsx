@@ -31,6 +31,7 @@ import {
 } from "../services/canva-sdk.mjs";
 import type { CanvaBrandPalette } from "../services/canva-sdk.d.mts";
 import { listValopankkiInstances } from "../services/pi-discovery.mjs";
+import { fetchMyValopankkiParishes } from "../services/valopankki-api.mjs";
 import type { ValopankkiInstance } from "../services/pi-discovery.d.mts";
 import {
   checkValopankkiUsageAllowed,
@@ -130,11 +131,33 @@ export function ValopankkiView({ notify }: Props) {
   const activeInstance = instances.find((i) => i.id === selectedInstanceId) || instances[0];
   const activeValopankkiUrl = activeInstance?.endpoint_url || activeInstance?.url || CONFIG.valopankkiUrl;
 
-  // Load Brand Kit for active Valopankki
+  // Parishes the user may read on the active Valopankki. Empty (or a failed call) shows nothing.
+  const [myParishes, setMyParishes] = useState<{ slug: string; name: string }[] | null>(null);
+  const [parishSlug, setParishSlug] = useState<string>("");
   useEffect(() => {
     let active = true;
+    setMyParishes(null);
+    setParishSlug("");
+    void fetchMyValopankkiParishes({ valopankkiUrl: activeValopankkiUrl }).then((list) => {
+      if (!active) return;
+      setMyParishes(list);
+      setParishSlug(list[0]?.slug ?? "");
+    });
+    return () => {
+      active = false;
+    };
+  }, [activeValopankkiUrl]);
+
+  // Load Brand Kit for active Valopankki, for the chosen parish only
+  useEffect(() => {
+    let active = true;
+    if (!parishSlug) {
+      setBrandKit(null);
+      setCollections([]);
+      return;
+    }
     setLoadingBrand(true);
-    void getValopankkiBrandKit({ valopankkiUrl: activeValopankkiUrl })
+    void getValopankkiBrandKit({ valopankkiUrl: activeValopankkiUrl, parishSlug })
       .then((kit) => {
         if (active) setBrandKit(kit);
       })
@@ -144,7 +167,7 @@ export function ValopankkiView({ notify }: Props) {
       .finally(() => {
         if (active) setLoadingBrand(false);
       });
-    void listValopankkiCollections({ valopankkiUrl: activeValopankkiUrl })
+    void listValopankkiCollections({ valopankkiUrl: activeValopankkiUrl, parishSlug })
       .then((cols) => {
         if (active) setCollections(cols);
       })
@@ -154,10 +177,14 @@ export function ValopankkiView({ notify }: Props) {
     return () => {
       active = false;
     };
-  }, [activeValopankkiUrl]);
+  }, [activeValopankkiUrl, parishSlug]);
 
   // Search Assets for active Valopankki
   const performSearch = useCallback(async () => {
+    if (!parishSlug) {
+      setAssets([]);
+      return;
+    }
     setLoadingAssets(true);
     try {
       const res = await searchValopankkiAssets({
@@ -165,6 +192,7 @@ export function ValopankkiView({ notify }: Props) {
         kind: kindFilter,
         limit: 24,
         valopankkiUrl: activeValopankkiUrl,
+        parishSlug,
       });
       setAssets(res.items);
     } catch {
@@ -172,7 +200,7 @@ export function ValopankkiView({ notify }: Props) {
     } finally {
       setLoadingAssets(false);
     }
-  }, [search, kindFilter, activeValopankkiUrl]);
+  }, [search, kindFilter, activeValopankkiUrl, parishSlug]);
 
   useEffect(() => {
     if (tab === "assets") {
@@ -260,7 +288,7 @@ export function ValopankkiView({ notify }: Props) {
           intendedUsage: exportTarget,
           canvaDesignId: currentDesignId || undefined,
         },
-        { valopankkiUrl: activeValopankkiUrl },
+        { valopankkiUrl: activeValopankkiUrl, parishSlug },
       );
       setUsageCheckResult(res);
       if (res.downstreamStop || !res.allowed) {
@@ -318,7 +346,7 @@ export function ValopankkiView({ notify }: Props) {
           exportTarget,
           assetIds: selectedAssetIds,
         },
-        { valopankkiUrl: activeValopankkiUrl }
+        { valopankkiUrl: activeValopankkiUrl, parishSlug }
       );
 
       const count = res.recorded || selectedAssetIds.length;
@@ -367,7 +395,7 @@ export function ValopankkiView({ notify }: Props) {
       await insertValopankkiAssetIntoDesign(
         asset,
         { designId: designId || undefined, title: asset.title },
-        { valopankkiUrl: activeValopankkiUrl }
+        { valopankkiUrl: activeValopankkiUrl, parishSlug }
       );
       notify(
         intl.formatMessage({
@@ -512,6 +540,26 @@ export function ValopankkiView({ notify }: Props) {
           </Column>
         </Columns>
       </Box>
+
+      {myParishes != null && myParishes.length === 0 && (
+        <Box padding="1.5u" background="neutralSubtle">
+          <Text>
+            {intl.formatMessage({
+              defaultMessage: "You have no access to the parish libraries on this Valopankki.",
+              description: "Shown when the signed-in user has no rights in the selected Valopankki",
+            })}
+          </Text>
+        </Box>
+      )}
+
+      {myParishes != null && myParishes.length > 1 && (
+        <Select
+          stretch
+          value={parishSlug}
+          onChange={setParishSlug}
+          options={myParishes.map((p) => ({ value: p.slug, label: p.name }))}
+        />
+      )}
 
       <SegmentedControl
         value={tab}

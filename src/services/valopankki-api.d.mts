@@ -214,3 +214,13 @@ export function reportValopankkiExport(
   report: ValopankkiExportAuditReport,
   options?: ValopankkiRequestOptions
 ): Promise<{ recorded: number; success: boolean }>;
+
+export interface ValopankkiParish {
+  slug: string;
+  name: string;
+}
+
+/** Parishes the user has rights in on one Valopankki server. Empty on any error (fails closed). */
+export function fetchMyValopankkiParishes(
+  options?: { valopankkiUrl?: string; fetch?: typeof fetch; signal?: AbortSignal }
+): Promise<ValopankkiParish[]>;

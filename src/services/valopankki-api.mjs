@@ -156,6 +156,43 @@ function resolveApiBase(customUrl) {
   return `${clean}/api/canva/v1`;
 }
 
+/**
+ * Valopankki server root (without `/api/canva/v1`), for endpoints outside the Canva API.
+ */
+function resolveRootBase(customUrl) {
+  return resolveApiBase(customUrl).replace(/\/api\/canva\/v1$/, "");
+}
+
+/**
+ * Parishes the signed-in user has rights in on one Valopankki server, from
+ * `GET /api/v1/parishes/mine`. Fails closed: any error or an unexpected shape
+ * returns an empty list, so the caller shows nothing for that server.
+ * @returns {Promise<{ slug: string, name: string }[]>}
+ */
+export async function fetchMyValopankkiParishes({
+  valopankkiUrl,
+  fetch: fetchFn = globalThis.fetch,
+  signal,
+} = {}) {
+  try {
+    const headers = await buildHeaders();
+    const res = await fetchFn(`${resolveRootBase(valopankkiUrl)}/api/v1/parishes/mine`, {
+      method: "GET",
+      headers,
+      signal,
+    });
+    if (!res.ok) return [];
+    const data = await res.json();
+    if (!Array.isArray(data?.parishes)) return [];
+    return data.parishes
+      .filter((p) => p && typeof p.slug === "string" && p.slug.trim())
+      .map((p) => ({ slug: p.slug.trim(), name: typeof p.name === "string" && p.name ? p.name : p.slug.trim() }));
+  } catch (err) {
+    if (signal?.aborted) throw err;
+    return [];
+  }
+}
+
 async function buildHeaders(parishSlug) {
   const headers = {
     Accept: "application/json",
