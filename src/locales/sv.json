@@ -591,5 +591,14 @@
   "EwsooO": "Ditt konto saknar åtkomst till den här appen. Be församlingens administratör lägga till dig i en grupp.",
   "CTfEMU": "ÅÅÅÅ-MM-DDTTT:mm",
   "Q22D00": "Zooma från mitten",
-  "3reZqe": "Zooma från mitten"
+  "3reZqe": "Zooma från mitten",
+  "63wQEG": "GDPR-kontroll",
+  "xbywrM": "Kör GDPR-kontroll",
+  "4Y8cvO": "Kontrollerar designens material…",
+  "Cqnbrb": "GDPR-kontrollen godkänd. Export är aktiverad.",
+  "00QJrZ": "Designen har ändrats sedan kontrollen. Kör GDPR-kontrollen igen före export.",
+  "X5DECk": "GDPR-kontrollen misslyckades. Export är blockerad tills alla material godkänts.",
+  "2IX2G6": "GDPR-kontrollen kunde inte köras: {detail}",
+  "H0MR7g": "Kör GDPR-kontrollen före export.",
+  "egKNVU": "{name}: {reason}"
 }

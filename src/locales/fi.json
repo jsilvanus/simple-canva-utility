@@ -591,5 +591,14 @@
   "EwsooO": "Tililläsi ei ole käyttöoikeutta tähän sovellukseen. Pyydä seurakunnan ylläpitäjää lisäämään sinut ryhmään.",
   "CTfEMU": "VVVV-KK-PPTTT:mm",
   "Q22D00": "Zoomaus keskeltä",
-  "3reZqe": "Zoomaus keskeltä"
+  "3reZqe": "Zoomaus keskeltä",
+  "63wQEG": "GDPR-tarkistus",
+  "xbywrM": "Suorita GDPR-tarkistus",
+  "4Y8cvO": "Tarkistetaan suunnitelman materiaaleja…",
+  "Cqnbrb": "GDPR-tarkistus läpäisty. Vienti on käytössä.",
+  "00QJrZ": "Suunnitelma on muuttunut tarkistuksen jälkeen. Suorita GDPR-tarkistus uudelleen ennen vientiä.",
+  "X5DECk": "GDPR-tarkistus epäonnistui. Vienti on estetty, kunnes kaikki materiaalit on hyväksytty.",
+  "2IX2G6": "GDPR-tarkistusta ei voitu suorittaa: {detail}",
+  "H0MR7g": "Suorita GDPR-tarkistus ennen vientiä.",
+  "egKNVU": "{name}: {reason}"
 }
