@@ -10,7 +10,7 @@ import { loadConnectionSummary } from "../../services/connection-status.mjs";
 import type { ConnectionItem } from "../../services/connection-status.mjs";
 import { ConnectionIndicator } from "../../app/connection_indicator";
 import { SettingsForm } from "../../app/settings_form";
-import { decodeDesignIdFromToken, readCachedDesignPageText, readDesignPageText } from "../../services/canva-sdk.mjs";
+import { decodeDesignIdFromToken, readCachedDesignPageText } from "../../services/canva-sdk.mjs";
 import type { DesignPageText } from "../../services/canva-sdk.mjs";
 import { clearOverwriteTarget, getOverwriteTarget } from "../../services/gateway-api.mjs";
 import type { OverwriteTarget } from "../../services/gateway-api.mjs";
@@ -94,7 +94,9 @@ export function SettingsUi({ invocationContext, updatePublishSettings, registerO
   const [designTitle, setDesignTitle] = useState<string>(() => extractSelectionTitle(invocationContext.outputType));
   const [designId, setDesignId] = useState<string>(() => extractSelectionDesignId(invocationContext.outputType));
   const [overwriteTarget, setOverwriteTargetState] = useState<OverwriteTarget | null>(() => getOverwriteTarget());
-  const [designPageText, setDesignPageText] = useState<DesignPageText | null>(() => readCachedDesignPageText());
+  // Content Publisher may not read the live design (Canva refuses openDesign here). It uses the cache the
+  // Design Editor panel writes.
+  const [designPageText] = useState<DesignPageText | null>(() => readCachedDesignPageText());
   const [discoveredTargets, setDiscoveredTargets] = useState<DiscoveredExportTarget[]>([]);
   const [valopankkiInstances, setValopankkiInstances] = useState<ValopankkiInstance[]>([]);
   const [valopankkiCollections, setValopankkiCollections] = useState<ValopankkiCollection[]>([]);
@@ -199,12 +201,6 @@ export function SettingsUi({ invocationContext, updatePublishSettings, registerO
   useEffect(() => {
     void refreshAccount();
   }, [refreshAccount]);
-
-  useEffect(() => {
-    void readDesignPageText().then((pt) => {
-      if (pt) setDesignPageText(pt);
-    }).catch(() => {});
-  }, []);
 
   useEffect(() => {
     const fallbackTitle = (designTitle || designPageText?.heading || "").slice(0, 120);
