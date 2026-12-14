@@ -34,3 +34,9 @@ test("export label is System - Description (Instance), leaving out missing parts
   assert.equal(exportTargetLabel({ system: "Pi", description: "AV-järjestelmä: Keskuskirkko" }), "Pi - AV-järjestelmä: Keskuskirkko");
   assert.equal(exportTargetLabel({ system: "Sipsi", instance: ORG }), `Sipsi (${ORG})`);
 });
+
+test("Pi label is Pi - description: venue (org)", async () => {
+  const { piExportLabel } = await import("../src/services/service-labels.mjs");
+  assert.equal(piExportLabel({ description: "AV-järjestelmä", venue: "Keskuskirkko", org: ORG }), `Pi - AV-järjestelmä: Keskuskirkko (${ORG})`);
+  assert.equal(piExportLabel({ venue: "Keskuskirkko" }), "Pi: Keskuskirkko");
+});

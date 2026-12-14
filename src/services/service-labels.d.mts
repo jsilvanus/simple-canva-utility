@@ -13,3 +13,4 @@ export declare function serviceShortName(service: ServiceLike | null | undefined
 export declare function isAnnoService(service: ServiceLike | null | undefined): boolean;
 export declare function discoveryServiceLabel(service: ServiceLike | null | undefined): string;
 export declare function exportTargetLabel(options?: { system?: string; description?: string; instance?: string }): string;
+export declare function piExportLabel(options?: { description?: string; venue?: string; org?: string }): string;
