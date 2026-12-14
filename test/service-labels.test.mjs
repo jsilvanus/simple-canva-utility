@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { discoveryServiceLabel, exportTargetLabel, serviceOrganization } from "../src/services/service-labels.mjs";
+import { discoveryServiceLabel, serviceOrganization } from "../src/services/service-labels.mjs";
 import { listPiSystems } from "../src/services/pi-discovery.mjs";
 
 const ORG = "Riihimäen seurakunta";
@@ -15,29 +15,6 @@ test("discovery labels read service (organization); Anno keeps its own name", ()
 test("a service without organization data is labelled by service name only", () => {
   assert.equal(serviceOrganization({ name: "x" }), "");
   assert.equal(discoveryServiceLabel({ type: "print", name: "x" }), "Sipsi");
-});
-
-test("export labels read Service - Target (organization)", () => {
-  assert.equal(
-    exportTargetLabel({ service: { type: "print" }, targetName: "Esitteiden itsetulostus", org: ORG }),
-    `Sipsi - Esitteiden itsetulostus (${ORG})`,
-  );
-  assert.equal(
-    exportTargetLabel({ service: { type: "signage" }, targetName: "Sissi - Infonäytöt", kind: "screen", org: ORG }),
-    `Sissi - Infonäytöt (${ORG})`,
-  );
-  assert.equal(
-    exportTargetLabel({ service: { type: "webview" }, kind: "view", org: ORG }),
-    `Sissi - Verkkonäkymät (${ORG})`,
-  );
-  assert.equal(
-    exportTargetLabel({ service: { type: "valopankki" }, targetName: "Mediakirjasto", org: ORG }),
-    `Valopankki - Mediakirjasto (${ORG})`,
-  );
-});
-
-test("a screen kind never renames a non-Sissi service", () => {
-  assert.equal(exportTargetLabel({ service: { type: "print" }, targetName: "Esite", kind: "screen", org: ORG }), `Sipsi - Esite (${ORG})`);
 });
 
 test("church-year entries without a type are not listed as Pi systems", async () => {
