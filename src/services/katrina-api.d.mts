@@ -47,6 +47,10 @@ export interface EventItem {
 
 export function getKatrinaBaseUrl(baseUrl?: string): string;
 
+export function normalizeMyTenants(body: unknown): KatrinaTenant[];
+
+export function fetchMyTenants(baseUrl?: string): Promise<KatrinaTenant[]>;
+
 export function fetchKatrinaTenants(baseUrl?: string): Promise<KatrinaTenant[]>;
 
 export function fetchEvents(params?: {
