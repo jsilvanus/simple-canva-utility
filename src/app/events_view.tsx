@@ -19,7 +19,7 @@ import {
 import {
   fetchCategories,
   fetchEvents,
-  fetchKatrinaTenants,
+  fetchMyTenants,
   fetchVenues,
 } from "../services/katrina-api.mjs";
 import type { EventItem, KatrinaTenant } from "../services/katrina-api.mjs";
@@ -129,7 +129,8 @@ export function EventsView({ notify }: Props) {
         const sources = await listKatrinaSources();
         const withTenants = await Promise.all(
           sources.map(async (source) => {
-            const tenants = await fetchKatrinaTenants(source.endpoint_url || source.url);
+            // Only the parishes this user's token may read; a failed lookup shows none.
+            const tenants = await fetchMyTenants(source.endpoint_url || source.url).catch(() => [] as KatrinaTenant[]);
             return { source, tenants };
           }),
         );
@@ -146,7 +147,7 @@ export function EventsView({ notify }: Props) {
         }
         setEnabledTenants(initialEnabled);
       } catch {
-        // Fallback handled inside listKatrinaSources/fetchKatrinaTenants
+        // Sources that fail to list show no parishes
       }
     })();
     return () => {

@@ -76,6 +76,41 @@ export async function fetchKatrinaTenants(baseUrl) {
 }
 
 /**
+ * Normalizes the body of `GET /api/v1/tenants/mine` into tenant objects.
+ * Entries without an id are dropped.
+ * @param {unknown} body
+ * @returns {KatrinaTenant[]}
+ */
+export function normalizeMyTenants(body) {
+  const list = Array.isArray(body) ? body : [];
+  return list
+    .filter((t) => t && typeof t === "object" && typeof t.id === "string" && t.id)
+    .map((t) => ({
+      id: t.id,
+      name: typeof t.name === "string" && t.name ? t.name : t.id,
+      is_default: Boolean(t.is_default),
+      auth_mode: typeof t.auth_mode === "string" ? t.auth_mode : undefined,
+      public_url: typeof t.public_url === "string" ? t.public_url : undefined,
+    }));
+}
+
+/**
+ * Parishes (tenants) the signed-in user's token may access, from `GET /api/v1/tenants/mine`.
+ * Unlike fetchKatrinaTenants, there is no fallback: a failed call throws, so the caller shows none.
+ * @param {string} [baseUrl]
+ * @returns {Promise<KatrinaTenant[]>}
+ */
+export async function fetchMyTenants(baseUrl) {
+  const base = getKatrinaBaseUrl(baseUrl);
+  const token = await getBearerToken().catch(() => null);
+  const headers = { Accept: "application/json" };
+  if (token) headers["Authorization"] = `Bearer ${token}`;
+  const res = await fetch(`${base}/api/v1/tenants/mine`, { headers });
+  if (!res.ok) throw new Error(`Tenants at ${base} returned HTTP ${res.status}`);
+  return normalizeMyTenants(await res.json());
+}
+
+/**
  * Fetches events list from Katrina Tunneli API.
  * @param {Object} [params]
  * @param {string} [params.baseUrl]

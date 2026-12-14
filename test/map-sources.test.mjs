@@ -46,3 +46,19 @@ test("my-tenants body keeps only entries with an id", async () => {
   ]);
   assert.deepEqual(normalizeMyMapTenants({}), []);
 });
+
+test("tenants/mine body becomes tenant objects, dropping entries without an id", async () => {
+  const { normalizeMyTenants } = await import("../src/services/katrina-api.mjs");
+  assert.deepEqual(
+    normalizeMyTenants([
+      { id: "riihimaki", name: "Riihimäki", is_default: true, parish: "riihimaki" },
+      { name: "no id" },
+      { id: "x" },
+    ]),
+    [
+      { id: "riihimaki", name: "Riihimäki", is_default: true, auth_mode: undefined, public_url: undefined },
+      { id: "x", name: "x", is_default: false, auth_mode: undefined, public_url: undefined },
+    ],
+  );
+  assert.deepEqual(normalizeMyTenants({ tenants: [] }), []);
+});
