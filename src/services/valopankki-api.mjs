@@ -336,7 +336,6 @@ export async function exportDesignToValopankki(
     photographerName,
     usedAssetIds = [],
     tags = [],
-    creatorEmail,
     createdAt,
   },
   {
@@ -366,7 +365,6 @@ export async function exportDesignToValopankki(
       ...(usesPhotos && photographerName ? { photographerName } : {}),
       ...(Array.isArray(usedAssetIds) && usedAssetIds.length > 0 ? { usedAssetIds } : {}),
       ...(Array.isArray(tags) && tags.length > 0 ? { tags } : {}),
-      ...(creatorEmail ? { creatorEmail } : {}),
       ...(createdAt ? { createdAt } : {}),
     }),
     signal,
