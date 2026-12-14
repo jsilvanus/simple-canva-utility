@@ -1,6 +1,22 @@
 import { CONFIG, normalizeGatewayUrl } from "../config.mjs";
 import { getBearerToken } from "./auth.mjs";
 
+/** Capabilities that mark an events/calendar service (e.g. Sieve), never a Pi system. */
+const EVENTS_CAPABILITIES = ["events", "calendar", "canva_connector"];
+
+/**
+ * True when a discovery entry is an events service or otherwise not a Pi system.
+ * Checks type and capabilities, because entries without a top-level type (or with
+ * canva-related capabilities) would otherwise fall through to the Pi fallback.
+ * @param {any} entry
+ */
+export function isNonPiService(entry) {
+  const entryType = typeof entry?.type === "string" ? entry.type.toLowerCase() : "";
+  if (NON_PI_SERVICE_TYPES.has(entryType)) return true;
+  const caps = Array.isArray(entry?.capabilities) ? entry.capabilities : [];
+  return caps.some((c) => EVENTS_CAPABILITIES.includes(c)) && !entryType.startsWith("pi");
+}
+
 /**
  * Tunnus discovery types that are never Pi systems. Sieve (events) registers
  * with type "events" and may also advertise canva_proxy or routes.canva, so it
@@ -138,8 +154,7 @@ export async function listPiSystems({
       const seenUrls = new Set([normalizedGateway]);
       for (const entry of list) {
         if (!entry || typeof entry !== "object") continue;
-        const entryType = typeof entry.type === "string" ? entry.type.toLowerCase() : "";
-        if (NON_PI_SERVICE_TYPES.has(entryType)) continue;
+        if (isNonPiService(entry)) continue;
 
         // 1. Check if entry is web-radio-relay (media-relay) aggregating multiple Pi systems
         const isMediaRelay =
