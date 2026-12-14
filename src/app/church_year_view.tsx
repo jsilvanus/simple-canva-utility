@@ -16,7 +16,9 @@ import {
   Text,
 } from "@canva/app-ui-kit";
 import type { DateObj } from "@canva/app-ui-kit";
-import { CONFIG } from "../config.mjs";
+import { normalizeGatewayUrl } from "../config.mjs";
+import { discoverAllServices } from "../services/pi-discovery.mjs";
+import type { DiscoveredService } from "../services/pi-discovery.d.mts";
 import {
   getDate,
   isLentPeriod,
@@ -158,11 +160,25 @@ export function ChurchYearView({ notify }: Props) {
   const [loading, setLoading] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
 
-  const loadDate = useCallback(async (targetDate: string, source: TextSource) => {
+  // Local church-year providers come from Tunnus discovery (church_year_local); there is no fixed local URL.
+  const [localSources, setLocalSources] = useState<DiscoveredService[]>([]);
+  const [localSourceId, setLocalSourceId] = useState<string>("");
+  useEffect(() => {
+    void discoverAllServices()
+      .then((catalog) => setLocalSources(catalog.annoLocalServices ?? []))
+      .catch(() => setLocalSources([]));
+  }, []);
+  const selectedLocal = localSources.find((s) => s.id === localSourceId) ?? localSources[0];
+  const localBaseUrl = selectedLocal
+    ? normalizeGatewayUrl(selectedLocal.endpoint_url || selectedLocal.url) || undefined
+    : undefined;
+
+  const loadDate = useCallback(async (targetDate: string, source: TextSource, localBase?: string) => {
     setLoading(true);
     setError(null);
     try {
-      const data = await getDate(targetDate, { local: source === "local" });
+      const useLocal = source === "local" && Boolean(localBase);
+      const data = await getDate(targetDate, { local: useLocal, baseUrl: useLocal ? localBase : undefined });
       setResolved(data);
       setSelectedSlug(data.holyDay?.slug || "");
       setSelections({});
@@ -176,8 +192,8 @@ export function ChurchYearView({ notify }: Props) {
   const effectiveDate = resolveEffectiveDate(date, dayMode);
 
   useEffect(() => {
-    void loadDate(effectiveDate, textSource);
-  }, [effectiveDate, textSource, loadDate]);
+    void loadDate(effectiveDate, textSource, localBaseUrl);
+  }, [effectiveDate, textSource, localBaseUrl, loadDate]);
 
   const rawDay: AnnoDay | null =
     (resolved?.additionalServices ?? []).find((s) => s.slug === selectedSlug) ||
@@ -361,10 +377,17 @@ export function ChurchYearView({ notify }: Props) {
             />
           </Column>
         </Columns>
-        {textSource === "local" && !CONFIG.localAnnoUrl && (
+        {textSource === "local" && localSources.length === 0 && (
           <Alert tone="info">
-            {intl.formatMessage({ defaultMessage: "No dedicated local texts service discovered — sending local=true to primary Anno URL.", description: "Notice when local texts uses primary Anno URL" })}
+            {intl.formatMessage({ defaultMessage: "No local church-year provider discovered. Showing official texts.", description: "Notice when no local church-year provider is discovered" })}
           </Alert>
+        )}
+        {textSource === "local" && localSources.length > 1 && (
+          <Select
+            value={selectedLocal?.id ?? ""}
+            onChange={(v) => setLocalSourceId(String(v))}
+            options={localSources.map((s) => ({ value: s.id, label: s.name || s.id }))}
+          />
         )}
       </Rows>
 

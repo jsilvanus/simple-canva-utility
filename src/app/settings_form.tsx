@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useIntl } from "react-intl";
 import { Alert, Badge, Box, Button, Columns, Column, FormField, Rows, Text, TextInput, Title } from "@canva/app-ui-kit";
 import { CONFIG, saveRuntimeSettings, clearRuntimeSettings, normalizeGatewayUrl } from "../config.mjs";
-import { discoverAllServices, isLocalAnnoService } from "../services/pi-discovery.mjs";
+import { discoverAllServices } from "../services/pi-discovery.mjs";
 import type { DiscoveryCatalog, DiscoveredService } from "../services/pi-discovery.d.mts";
 
 /**
@@ -30,10 +30,8 @@ export function SettingsForm({ onClose, onSaved }: { onClose?: () => void; onSav
       const gatewayUrl = normalizeGatewayUrl(result.piGateways[0]?.endpoint_url || result.piGateways[0]?.url) || CONFIG.gatewayUrl;
       const signageUrl = normalizeGatewayUrl(result.signageServices[0]?.endpoint_url || result.signageServices[0]?.url) || CONFIG.signageUrl;
       const valopankkiUrl = normalizeGatewayUrl(result.valopankkiServices[0]?.endpoint_url || result.valopankkiServices[0]?.url) || CONFIG.valopankkiUrl;
-      const officialAnno = result.annoServices.find((s) => !isLocalAnnoService(s)) || result.annoServices[0];
-      const localAnno = result.annoServices.find((s) => isLocalAnnoService(s));
+      const officialAnno = result.annoOfficialServices[0];
       const annoUrl = normalizeGatewayUrl(officialAnno?.endpoint_url || officialAnno?.url) || CONFIG.annoUrl;
-      const localAnnoUrl = normalizeGatewayUrl(localAnno?.endpoint_url || localAnno?.url) || CONFIG.localAnnoUrl;
 
       saveRuntimeSettings({
         tunnusUrl,
@@ -43,7 +41,6 @@ export function SettingsForm({ onClose, onSaved }: { onClose?: () => void; onSav
         signageUrl,
         valopankkiUrl,
         annoUrl,
-        localAnnoUrl,
       });
 
       if (totalCount > 0) {

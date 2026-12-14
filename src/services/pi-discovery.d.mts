@@ -123,6 +123,8 @@ export interface DiscoveryCatalog {
   signageServices: DiscoveredService[];
   valopankkiServices: DiscoveredService[];
   annoServices: DiscoveredService[];
+  annoOfficialServices: DiscoveredService[];
+  annoLocalServices: DiscoveredService[];
   saarnavideoServices: DiscoveredService[];
   printServices: DiscoveredService[];
   eventsServices: DiscoveredService[];
