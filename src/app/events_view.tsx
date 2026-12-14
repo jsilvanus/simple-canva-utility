@@ -23,6 +23,8 @@ import {
   fetchVenues,
 } from "../services/katrina-api.mjs";
 import type { EventItem, KatrinaTenant } from "../services/katrina-api.mjs";
+import { eventSourceLabel } from "../services/event-source-label.mjs";
+
 import { listKatrinaSources } from "../services/pi-discovery.mjs";
 import type { KatrinaSourceInstance } from "../services/pi-discovery.d.mts";
 import { insertOrUpdateEventElements } from "../services/canva-sdk.mjs";
@@ -1045,7 +1047,7 @@ export function EventsView({ notify }: Props) {
                       `${ev.date_display} ${ev.time_display}`.trim(),
                       ev.venue,
                       ev.category,
-                      showParishBadge ? ev._tenantName : undefined,
+                      eventSourceLabel(ev) ?? (showParishBadge ? ev._tenantName : undefined),
                     ]
                       .filter(Boolean)
                       .join(" • ");
@@ -1107,6 +1109,13 @@ export function EventsView({ notify }: Props) {
                             <Text size="small" tone="secondary">
                               {venueDisplay}
                             </Text>
+                            {eventSourceLabel(ev) && (
+                              <div style={{ overflowWrap: "anywhere" }}>
+                                <Text size="xsmall" tone="tertiary">
+                                  {eventSourceLabel(ev)}
+                                </Text>
+                              </div>
+                            )}
                             {shortBody && (
                               <Text size="small" tone="tertiary">
                                 {shortBody}

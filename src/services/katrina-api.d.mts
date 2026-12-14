@@ -14,6 +14,15 @@ export interface KatrinaTenant {
   public_url?: string;
 }
 
+/** Where Sieve got an event: upstream system and parish tenant, as advertised by Sieve. */
+export interface EventSourceInfo {
+  id: string;
+  upstream: string;
+  upstream_label: string;
+  tenant: string;
+  tenant_label: string;
+}
+
 export interface EventItem {
   id: string;
   series_id?: string;
@@ -33,6 +42,7 @@ export interface EventItem {
   _sourceName?: string;
   _tenantId?: string;
   _tenantName?: string;
+  source?: EventSourceInfo;
 }
 
 export function getKatrinaBaseUrl(baseUrl?: string): string;
