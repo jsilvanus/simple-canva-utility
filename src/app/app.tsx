@@ -19,7 +19,7 @@ import type { NoticeTone } from "./types";
 import { ChurchYearView } from "./church_year_view";
 import { PiProgramLibraryView } from "./piprogram_library_view";
 import { ValopankkiView } from "./valopankki_view";
-import { EventsView } from "./events_view";
+import { EventsTab } from "./events_tab";
 import { SettingsForm } from "./settings_form";
 import { ConnectionIndicator } from "./connection_indicator";
 
@@ -240,7 +240,7 @@ export function App({
                 <ValopankkiView notify={notify} />
               </Box>
               <Box display={collection === "events" ? "block" : "none"}>
-                <EventsView notify={notify} />
+                <EventsTab notify={notify} />
               </Box>
             </Box>
           </>

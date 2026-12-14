@@ -1,2 +1,2 @@
 // Auto-incremented by scripts/build-js.mjs whenever the JS bundle is built.
-export const BUILD_VERSION = "0.43.0";
+export const BUILD_VERSION = "0.44.1";

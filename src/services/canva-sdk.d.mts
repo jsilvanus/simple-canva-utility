@@ -55,6 +55,7 @@ export function insertOrUpdateEventElements(opts?: {
 export function insertColorSwatchIntoDesign(opts: { hex: string; label?: string }): Promise<{ status: string; color?: string }>;
 export function autofillDesignWithAnnoTable(dataTable: unknown): Promise<{ status: string }>;
 export function importImageUrlIntoDesign(opts: { url: string; title?: string; mimeType?: string }): Promise<{ status: string }>;
+export function importSvgIntoDesign(opts: { dataUrl: string; title?: string }): Promise<{ status: string; title?: string }>;
 export function importCanvaDesignIntoDesign(opts: { designId: string; title?: string }): Promise<{ status: string; url?: string }>;
 
 export interface CanvaBrandPalette {

@@ -847,3 +847,42 @@ export async function getCanvaBrandKitPalettes() {
 
   return [];
 }
+
+/**
+ * Uploads an SVG (e.g. a Sieve map view, as a `data:image/svg+xml;base64` URL) and places it
+ * on the current Canva page. A data URL keeps Canva from fetching anything with a bearer token.
+ */
+export async function importSvgIntoDesign({ dataUrl, title = "Map" }) {
+  if (!isRunningInCanva()) {
+    return { status: "simulated", title };
+  }
+  const [{ upload }, { addElementAtPoint, addElementAtCursor }, { features }] = await Promise.all([
+    import("@canva/asset"),
+    import("@canva/design"),
+    import("@canva/platform"),
+  ]);
+  const uploaded = await upload({
+    type: "image",
+    mimeType: "image/svg+xml",
+    url: dataUrl,
+    thumbnailUrl: dataUrl,
+    aiDisclosure: "none",
+  });
+  if (features.isSupported(addElementAtPoint)) {
+    await addElementAtPoint({
+      type: "image",
+      ref: uploaded.ref,
+      altText: { text: title, decorative: false },
+    });
+    return { status: "completed" };
+  }
+  if (features.isSupported(addElementAtCursor)) {
+    await addElementAtCursor({
+      type: "image",
+      ref: uploaded.ref,
+      altText: { text: title, decorative: false },
+    });
+    return { status: "completed" };
+  }
+  return { status: "unsupported" };
+}

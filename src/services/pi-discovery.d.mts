@@ -106,6 +106,19 @@ export interface KatrinaSourceInstance {
   metadata?: Record<string, unknown>;
 }
 
+export interface MapSourceInstance extends KatrinaSourceInstance {
+  /** Parishes (tenants) that have map views, from the registration's metadata.maps.tenants. */
+  mapTenants: { id: string; name: string }[];
+}
+
+export function selectMapSources(services: unknown[]): MapSourceInstance[];
+
+export function listMapSources(options?: {
+  discoveryUrl?: string;
+  fetch?: typeof fetch;
+  signal?: AbortSignal;
+}): Promise<MapSourceInstance[]>;
+
 export function listKatrinaSources(options?: {
   discoveryUrl?: string;
   fetch?: typeof fetch;
