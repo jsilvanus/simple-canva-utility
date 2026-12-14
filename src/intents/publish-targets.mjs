@@ -224,7 +224,6 @@ export function buildPushPayload(settings, pages) {
     ...(settings.designId ? { designId: settings.designId } : {}),
     ...(settings.overwriteItemId ? { itemId: settings.overwriteItemId } : {}),
     ...(Array.isArray(settings.tags) && settings.tags.length > 0 ? { tags: settings.tags } : {}),
-    ...(settings.creatorEmail ? { creator: settings.creatorEmail } : {}),
     pages,
   };
 }

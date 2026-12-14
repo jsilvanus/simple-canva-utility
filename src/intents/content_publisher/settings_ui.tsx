@@ -186,9 +186,6 @@ export function SettingsUi({ invocationContext, updatePublishSettings, registerO
   const refreshAccount = useCallback(async () => {
     const acc = await loadAccount();
     setAccount(acc);
-    if (acc.email) {
-      setSettings((prev) => (prev.creatorEmail === acc.email ? prev : { ...prev, creatorEmail: acc.email }));
-    }
   }, []);
 
   useEffect(() => {

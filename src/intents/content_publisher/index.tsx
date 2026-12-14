@@ -188,7 +188,6 @@ async function publishContent({ outputMedia, outputType, publishRef }: PublishCo
             photographerName: settings.valopankki?.photographerName,
             usedAssetIds,
             tags: settings.tags,
-            creatorEmail: settings.creatorEmail,
           },
           { valopankkiUrl: settings.valopankki?.valopankkiUrl || undefined },
         );
@@ -273,7 +272,6 @@ async function publishContent({ outputMedia, outputType, publishRef }: PublishCo
           movement,
           useAt,
           tags: settings.tags,
-          creator: settings.creatorEmail,
         });
       }
       if (settings.designId) {
