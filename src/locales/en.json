@@ -591,5 +591,14 @@
   "EwsooO": "Your account has no access to this app. Ask the church admin to add you to a group.",
   "CTfEMU": "YYYY-MM-DDTHH:mm",
   "Q22D00": "Zoom from center",
-  "3reZqe": "Zoom from center"
+  "3reZqe": "Zoom from center",
+  "63wQEG": "GDPR check",
+  "xbywrM": "Run GDPR check",
+  "4Y8cvO": "Checking the design's assets…",
+  "Cqnbrb": "GDPR check passed. Export is enabled.",
+  "00QJrZ": "The design has changed since the last check. Run the GDPR check again before exporting.",
+  "X5DECk": "GDPR check failed. Export is disabled until every asset is cleared.",
+  "2IX2G6": "The GDPR check could not run: {detail}",
+  "H0MR7g": "Run the GDPR check before exporting.",
+  "egKNVU": "{name}: {reason}"
 }

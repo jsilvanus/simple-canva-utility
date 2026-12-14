@@ -18,6 +18,7 @@ import { renderInCanva } from "../../app/mount";
 import { getTargets, targetById, validatePublishSettings, decodePublishRef, buildPushPayload } from "../publish-targets.mjs";
 import type { Target } from "../publish-targets.mjs";
 import { isSignageTarget, publishSignageContent } from "./signage-publisher.mjs";
+import { gdprRecordAllows } from "../../services/gdpr-check.mjs";
 import { listDiscoveredExportTargets, listValopankkiInstances } from "../../services/pi-discovery.mjs";
 import { exportTargetLabel, piExportLabel, serviceShortName } from "../../services/service-labels.mjs";
 import type { DiscoveredExportTarget, ValopankkiInstance } from "../../services/pi-discovery.d.mts";
@@ -174,6 +175,16 @@ function renderPreviewUi(request: RenderPreviewUiRequest) {
 }
 
 async function publishContent({ outputMedia, outputType, publishRef }: PublishContentRequest): Promise<PublishContentResponse> {
+  // GDPR gate for every export target: the settings UI stores the check record with the publish settings.
+  const gdprRecord = (decodePublishRef(publishRef) as { gdpr?: { passed?: boolean; fingerprint?: string } }).gdpr;
+  if (!gdprRecordAllows(gdprRecord)) {
+    return {
+      status: "app_error",
+      message: "The GDPR check has not passed for this design. Run the GDPR check before exporting.",
+      appDefinedPayload: "gdpr_check_required",
+    };
+  }
+
   let discoveredTargets: DiscoveredExportTarget[] = [];
   try {
     discoveredTargets = await listDiscoveredExportTargets();
