@@ -19,6 +19,7 @@ import { getTargets, targetById, validatePublishSettings, decodePublishRef, buil
 import type { Target } from "../publish-targets.mjs";
 import { isSignageTarget, publishSignageContent } from "./signage-publisher.mjs";
 import { listDiscoveredExportTargets, listValopankkiInstances } from "../../services/pi-discovery.mjs";
+import { exportTargetLabel, serviceShortName } from "../../services/service-labels.mjs";
 import type { DiscoveredExportTarget, ValopankkiInstance } from "../../services/pi-discovery.d.mts";
 import { SettingsUi } from "./settings_ui";
 import { PreviewUi } from "./preview_ui";
@@ -52,6 +53,19 @@ function outputTypeFor(target: Target): OutputTypeConfiguration {
   };
 }
 
+/**
+ * Export picker label from discovery: "<System> - <Description> (<Instance>)". The system is mapped from the
+ * service type; description and instance come from discovery. Without a description the discovery name stands.
+ */
+function discoveredTargetLabel(target: DiscoveredExportTarget): string {
+  if (!target.description) return target.name;
+  return exportTargetLabel({
+    system: serviceShortName({ type: target.serviceType, name: target.serviceName }),
+    description: target.description,
+    instance: target.organization,
+  });
+}
+
 function outputTypeForDiscovered(target: DiscoveredExportTarget): OutputTypeConfiguration {
   const isPrint = target.category === "print" || target.formats.includes("pdf_standard");
   const docSize = (target.documentSize === "a3" || target.documentSize === "letter" || target.documentSize === "legal" ? target.documentSize : "a4") as "a4" | "a3" | "letter" | "legal";
@@ -63,7 +77,7 @@ function outputTypeForDiscovered(target: DiscoveredExportTarget): OutputTypeConf
       };
   return {
     id: target.targetId,
-    displayName: target.name,
+    displayName: discoveredTargetLabel(target),
     contentNoun: "content",
     mediaSlots: [
       {
@@ -94,7 +108,7 @@ async function getPublishConfiguration(): Promise<GetPublishConfigurationRespons
   // gateway push. Only when discovery has no Pi target does the static offline target stand in.
   const piTarget = discoveredTargets.find((t) => ["piprogram", "pigateway", "media-relay"].includes(t.serviceType ?? ""));
   if (piTarget) {
-    outputTypes.push({ ...outputTypeForDiscovered(piTarget), id: "piprogram", displayName: piTarget.name });
+    outputTypes.push({ ...outputTypeForDiscovered(piTarget), id: "piprogram", displayName: discoveredTargetLabel(piTarget) });
   } else {
     const piStatic = getTargets({ signageUrl: CONFIG.signageUrl }).find((t) => t.id === "piprogram");
     if (piStatic) outputTypes.push(outputTypeFor(piStatic));

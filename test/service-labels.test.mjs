@@ -27,3 +27,10 @@ test("church-year entries without a type are not listed as Pi systems", async ()
   assert.deepEqual(systems.map((s) => s.name), [systems[0].name]);
   assert.equal(systems.length, 1);
 });
+
+test("export label is System - Description (Instance), leaving out missing parts", async () => {
+  const { exportTargetLabel } = await import("../src/services/service-labels.mjs");
+  assert.equal(exportTargetLabel({ system: "Sissi", description: "Infonäytöt", instance: ORG }), `Sissi - Infonäytöt (${ORG})`);
+  assert.equal(exportTargetLabel({ system: "Pi", description: "AV-järjestelmä: Keskuskirkko" }), "Pi - AV-järjestelmä: Keskuskirkko");
+  assert.equal(exportTargetLabel({ system: "Sipsi", instance: ORG }), `Sipsi (${ORG})`);
+});

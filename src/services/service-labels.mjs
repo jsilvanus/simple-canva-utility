@@ -53,3 +53,16 @@ export function discoveryServiceLabel(service) {
   const org = serviceOrganization(service);
   return org ? `${short} (${org})` : short;
 }
+
+/**
+ * Export picker label built from discovery data: "<System> - <Description> (<Instance>)".
+ * The system comes from the service type (Canva's mapping); description and instance come from discovery.
+ * A missing part is left out. With no description, the caller uses the discovery name verbatim instead.
+ */
+export function exportTargetLabel({ system, description, instance } = {}) {
+  const sys = String(system ?? "").trim();
+  const desc = String(description ?? "").trim();
+  const inst = String(instance ?? "").trim();
+  const base = sys && desc ? `${sys} - ${desc}` : sys || desc;
+  return inst && base ? `${base} (${inst})` : base;
+}

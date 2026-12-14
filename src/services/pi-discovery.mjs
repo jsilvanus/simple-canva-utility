@@ -519,6 +519,7 @@ export async function listDiscoveredExportTargets({
           serviceName: service.name,
           serviceType: typeof service.type === "string" ? service.type.toLowerCase() : undefined,
           organization: serviceOrganization(service),
+          description: typeof target.description === "string" && target.description.trim() ? target.description.trim() : undefined,
           venue: service.venue,
           name: target.name || target.id,
           category: target.category || "slides",
