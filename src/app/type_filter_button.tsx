@@ -116,7 +116,7 @@ export function TypeFilterButton({ value, options, onChange, title, ariaLabel, i
             padding: 12,
           }}
         >
-          <Box background="neutralLow" borderRadius="standard">
+          <Box background="surface" borderRadius="standard">
           <Rows spacing="1u">
             <Text size="small">
               <strong>

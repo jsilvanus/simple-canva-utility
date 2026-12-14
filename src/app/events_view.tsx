@@ -738,7 +738,7 @@ export function EventsView({ notify }: Props) {
                       overflowY: "auto",
                     }}
                   >
-                    <Box background="neutralLow" borderRadius="standard" padding="1.5u">
+                    <Box background="surface" borderRadius="standard" padding="1.5u">
                     <Rows spacing="1.5u">
                       {sourcesData.map((entry) => {
                         const allOn = entry.tenants.length > 0 && entry.tenants.every((t) => enabledTenants[tenantKey(entry.source.id, t.id)]);
@@ -1253,11 +1253,10 @@ export function EventsView({ notify }: Props) {
               maxHeight: "90vh",
               overflowY: "auto",
               borderRadius: "12px",
-              padding: "16px",
               boxShadow: "0 12px 32px rgba(0, 0, 0, 0.25)",
             }}
           >
-            <Box background="neutralLow" borderRadius="standard">
+            <Box background="surface" borderRadius="standard" padding="2u">
             <Rows spacing="1.5u">
               <Title size="small">{pendingInsertEvent.title}</Title>
               {renderFormatControls(draftFormat, setDraftFormat, false, handleSaveDefaults)}
@@ -1322,11 +1321,10 @@ export function EventsView({ notify }: Props) {
               maxHeight: "90vh",
               overflowY: "auto",
               borderRadius: "12px",
-              padding: "16px",
               boxShadow: "0 12px 32px rgba(0, 0, 0, 0.25)",
             }}
           >
-            <Box background="neutralLow" borderRadius="standard">
+            <Box background="surface" borderRadius="standard" padding="2u">
             <Rows spacing="1.5u">
               <Title size="small">
                 {intl.formatMessage({ defaultMessage: "Format & fields", description: "Format settings modal title" })}
