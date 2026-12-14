@@ -1,5 +1,5 @@
-// Labels for discovered services, written as "Service (organization)" in discovery lists and
-// "Service - Target (organization)" in export pickers. Pure functions, no Canva SDK imports.
+// Labels for discovered services in the discovery list: "Service (organization)". Pure functions, no Canva SDK imports.
+// Export pickers use the discovery export target name verbatim.
 
 /** Organization shown in brackets. Read from the first field that carries a plain name. */
 export function serviceOrganization(service) {
@@ -54,15 +54,15 @@ export function discoveryServiceLabel(service) {
   return org ? `${short} (${org})` : short;
 }
 
-/** Sissi's two services are listed as one entry each: screens and web views. */
-export const SISSI_KIND_LABELS = { screen: "Infonäytöt", view: "Verkkonäkymät" };
-
-/** Export picker label: "Sipsi - Esitteiden itsetulostus (Riihimäen seurakunta)". */
-export function exportTargetLabel({ service, targetName, kind, org } = {}) {
-  const organization = org ?? serviceOrganization(service);
-  const short = serviceShortName(service);
-  const isSissi = serviceShortName(service) === "Sissi";
-  const part = isSissi && kind && SISSI_KIND_LABELS[kind] ? SISSI_KIND_LABELS[kind] : targetName;
-  const base = part ? `${short} - ${part}` : short;
-  return organization ? `${base} (${organization})` : base;
+/**
+ * Export picker label built from discovery data: "<System> - <Description> (<Instance>)".
+ * The system comes from the service type (Canva's mapping); description and instance come from discovery.
+ * A missing part is left out. With no description, the caller uses the discovery name verbatim instead.
+ */
+export function exportTargetLabel({ system, description, instance } = {}) {
+  const sys = String(system ?? "").trim();
+  const desc = String(description ?? "").trim();
+  const inst = String(instance ?? "").trim();
+  const base = sys && desc ? `${sys} - ${desc}` : sys || desc;
+  return inst && base ? `${base} (${inst})` : base;
 }

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { discoveryServiceLabel, exportTargetLabel, serviceOrganization } from "../src/services/service-labels.mjs";
+import { discoveryServiceLabel, serviceOrganization } from "../src/services/service-labels.mjs";
 import { listPiSystems } from "../src/services/pi-discovery.mjs";
 
 const ORG = "Riihimäen seurakunta";
@@ -17,29 +17,6 @@ test("a service without organization data is labelled by service name only", () 
   assert.equal(discoveryServiceLabel({ type: "print", name: "x" }), "Sipsi");
 });
 
-test("export labels read Service - Target (organization)", () => {
-  assert.equal(
-    exportTargetLabel({ service: { type: "print" }, targetName: "Esitteiden itsetulostus", org: ORG }),
-    `Sipsi - Esitteiden itsetulostus (${ORG})`,
-  );
-  assert.equal(
-    exportTargetLabel({ service: { type: "signage" }, targetName: "Sissi - Infonäytöt", kind: "screen", org: ORG }),
-    `Sissi - Infonäytöt (${ORG})`,
-  );
-  assert.equal(
-    exportTargetLabel({ service: { type: "webview" }, kind: "view", org: ORG }),
-    `Sissi - Verkkonäkymät (${ORG})`,
-  );
-  assert.equal(
-    exportTargetLabel({ service: { type: "valopankki" }, targetName: "Mediakirjasto", org: ORG }),
-    `Valopankki - Mediakirjasto (${ORG})`,
-  );
-});
-
-test("a screen kind never renames a non-Sissi service", () => {
-  assert.equal(exportTargetLabel({ service: { type: "print" }, targetName: "Esite", kind: "screen", org: ORG }), `Sipsi - Esite (${ORG})`);
-});
-
 test("church-year entries without a type are not listed as Pi systems", async () => {
   const services = [
     { id: "anno-official", name: "Kirkkovuosi (virallinen)", capabilities: ["church_year"], endpoint_url: "https://anno.example.org" },
@@ -49,4 +26,11 @@ test("church-year entries without a type are not listed as Pi systems", async ()
   const systems = await listPiSystems({ discoveryUrl: "https://tunnus.example.org", gatewayUrl: "https://pi.example.org", fetch });
   assert.deepEqual(systems.map((s) => s.name), [systems[0].name]);
   assert.equal(systems.length, 1);
+});
+
+test("export label is System - Description (Instance), leaving out missing parts", async () => {
+  const { exportTargetLabel } = await import("../src/services/service-labels.mjs");
+  assert.equal(exportTargetLabel({ system: "Sissi", description: "Infonäytöt", instance: ORG }), `Sissi - Infonäytöt (${ORG})`);
+  assert.equal(exportTargetLabel({ system: "Pi", description: "AV-järjestelmä: Keskuskirkko" }), "Pi - AV-järjestelmä: Keskuskirkko");
+  assert.equal(exportTargetLabel({ system: "Sipsi", instance: ORG }), `Sipsi (${ORG})`);
 });

@@ -13,13 +13,13 @@ import type {
 import { CONFIG } from "../../config.mjs";
 import { createGoLiveList, pushContent, waitForTask, pushCanvaGraphic } from "../../services/gateway-api.mjs";
 import { publishLeafletToSipsi } from "../../services/sipsi-api.mjs";
-import { exportTargetLabel, serviceOrganization } from "../../services/service-labels.mjs";
 import { exportDesignToValopankki, getTrackedDesignAssets, reportValopankkiExport } from "../../services/valopankki-api.mjs";
 import { renderInCanva } from "../../app/mount";
 import { getTargets, targetById, validatePublishSettings, decodePublishRef, buildPushPayload } from "../publish-targets.mjs";
 import type { Target } from "../publish-targets.mjs";
 import { isSignageTarget, publishSignageContent } from "./signage-publisher.mjs";
-import { listDiscoveredExportTargets, listPiSystems, listValopankkiInstances } from "../../services/pi-discovery.mjs";
+import { listDiscoveredExportTargets, listValopankkiInstances } from "../../services/pi-discovery.mjs";
+import { exportTargetLabel, serviceShortName } from "../../services/service-labels.mjs";
 import type { DiscoveredExportTarget, ValopankkiInstance } from "../../services/pi-discovery.d.mts";
 import { SettingsUi } from "./settings_ui";
 import { PreviewUi } from "./preview_ui";
@@ -53,13 +53,16 @@ function outputTypeFor(target: Target): OutputTypeConfiguration {
   };
 }
 
-/** Export picker label for a discovered target: "Sipsi - Esitteiden itsetulostus (Riihimäen seurakunta)". */
+/**
+ * Export picker label from discovery: "<System> - <Description> (<Instance>)". The system is mapped from the
+ * service type; description and instance come from discovery. Without a description the discovery name stands.
+ */
 function discoveredTargetLabel(target: DiscoveredExportTarget): string {
+  if (!target.description) return target.name;
   return exportTargetLabel({
-    service: { id: target.serviceId, name: target.serviceName, type: target.serviceType },
-    targetName: target.name,
-    kind: target.category === "signage" ? target.kind : undefined,
-    org: target.organization,
+    system: serviceShortName({ type: target.serviceType, name: target.serviceName }),
+    description: target.description,
+    instance: target.organization,
   });
 }
 
@@ -101,19 +104,15 @@ async function getPublishConfiguration(): Promise<GetPublishConfigurationRespons
 
   const outputTypes: OutputTypeConfiguration[] = [];
 
-  // Pi is an export target too (the church gateway). Its label carries the discovered organization.
-  const piSystems = await listPiSystems().catch(() => []);
-  const primaryPi = piSystems.find((s) => s.source === "discovered") ?? piSystems[0];
-  outputTypes.push({
-    id: "piprogram",
-    displayName: exportTargetLabel({
-      service: { id: "pi", name: "Pi", type: "piprogram" },
-      targetName: "AV-järjestelmä: Keskuskirkko",
-      org: serviceOrganization({ metadata: primaryPi?.metadata, name: primaryPi?.name }),
-    }),
-    contentNoun: "content",
-    mediaSlots: [{ id: "slides", displayName: "Slides", fileCount: { min: 1 }, accepts: { image: { format: "png" as const } } }],
-  });
+  // Pi: the discovered Pi export target names the row, verbatim from discovery. Its id stays "piprogram", the
+  // gateway push. Only when discovery has no Pi target does the static offline target stand in.
+  const piTarget = discoveredTargets.find((t) => ["piprogram", "pigateway", "media-relay"].includes(t.serviceType ?? ""));
+  if (piTarget) {
+    outputTypes.push({ ...outputTypeForDiscovered(piTarget), id: "piprogram", displayName: discoveredTargetLabel(piTarget) });
+  } else {
+    const piStatic = getTargets({ signageUrl: CONFIG.signageUrl }).find((t) => t.id === "piprogram");
+    if (piStatic) outputTypes.push(outputTypeFor(piStatic));
+  }
 
   // Sissi lists one target per service (screens, web views): the screen or playlist is chosen in the settings.
   const sissiServicesSeen = new Set<string>();
@@ -134,11 +133,7 @@ async function getPublishConfiguration(): Promise<GetPublishConfigurationRespons
     const first = valopankkiInstances[0];
     outputTypes.push({
       id: "valopankki-library",
-      displayName: exportTargetLabel({
-        service: { id: first.id, name: "Valopankki", type: "valopankki" },
-        targetName: "Mediakirjasto",
-        org: serviceOrganization({ metadata: first.metadata, name: first.name }),
-      }),
+      displayName: first.name || "Valopankki",
       contentNoun: "content",
       mediaSlots: [
         {
