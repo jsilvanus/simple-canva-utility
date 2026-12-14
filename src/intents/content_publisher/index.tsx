@@ -13,12 +13,13 @@ import type {
 import { CONFIG } from "../../config.mjs";
 import { createGoLiveList, pushContent, waitForTask, pushCanvaGraphic } from "../../services/gateway-api.mjs";
 import { publishLeafletToSipsi } from "../../services/sipsi-api.mjs";
+import { exportTargetLabel, serviceOrganization } from "../../services/service-labels.mjs";
 import { exportDesignToValopankki, getTrackedDesignAssets, reportValopankkiExport } from "../../services/valopankki-api.mjs";
 import { renderInCanva } from "../../app/mount";
 import { getTargets, targetById, validatePublishSettings, decodePublishRef, buildPushPayload } from "../publish-targets.mjs";
 import type { Target } from "../publish-targets.mjs";
 import { isSignageTarget, publishSignageContent } from "./signage-publisher.mjs";
-import { listDiscoveredExportTargets, listValopankkiInstances } from "../../services/pi-discovery.mjs";
+import { listDiscoveredExportTargets, listPiSystems, listValopankkiInstances } from "../../services/pi-discovery.mjs";
 import type { DiscoveredExportTarget, ValopankkiInstance } from "../../services/pi-discovery.d.mts";
 import { SettingsUi } from "./settings_ui";
 import { PreviewUi } from "./preview_ui";
@@ -52,6 +53,16 @@ function outputTypeFor(target: Target): OutputTypeConfiguration {
   };
 }
 
+/** Export picker label for a discovered target: "Sipsi - Esitteiden itsetulostus (Riihimäen seurakunta)". */
+function discoveredTargetLabel(target: DiscoveredExportTarget): string {
+  return exportTargetLabel({
+    service: { id: target.serviceId, name: target.serviceName, type: target.serviceType },
+    targetName: target.name,
+    kind: target.category === "signage" ? target.kind : undefined,
+    org: target.organization,
+  });
+}
+
 function outputTypeForDiscovered(target: DiscoveredExportTarget): OutputTypeConfiguration {
   const isPrint = target.category === "print" || target.formats.includes("pdf_standard");
   const docSize = (target.documentSize === "a3" || target.documentSize === "letter" || target.documentSize === "legal" ? target.documentSize : "a4") as "a4" | "a3" | "letter" | "legal";
@@ -63,7 +74,7 @@ function outputTypeForDiscovered(target: DiscoveredExportTarget): OutputTypeConf
       };
   return {
     id: target.targetId,
-    displayName: isPrint ? target.name : `${target.serviceName} — ${target.name}`,
+    displayName: discoveredTargetLabel(target),
     contentNoun: "content",
     mediaSlots: [
       {
@@ -90,10 +101,32 @@ async function getPublishConfiguration(): Promise<GetPublishConfigurationRespons
 
   const outputTypes: OutputTypeConfiguration[] = [];
 
+  // Pi is an export target too (the church gateway). Its label carries the discovered organization.
+  const piSystems = await listPiSystems().catch(() => []);
+  const primaryPi = piSystems.find((s) => s.source === "discovered") ?? piSystems[0];
+  outputTypes.push({
+    id: "piprogram",
+    displayName: exportTargetLabel({
+      service: { id: "pi", name: "Pi", type: "piprogram" },
+      targetName: "AV-järjestelmä: Keskuskirkko",
+      org: serviceOrganization({ metadata: primaryPi?.metadata, name: primaryPi?.name }),
+    }),
+    contentNoun: "content",
+    mediaSlots: [{ id: "slides", displayName: "Slides", fileCount: { min: 1 }, accepts: { image: { format: "png" as const } } }],
+  });
+
+  // Sissi lists one target per service (screens, web views): the screen or playlist is chosen in the settings.
+  const sissiServicesSeen = new Set<string>();
   for (const dt of discoveredTargets) {
-    if (!outputTypes.some((o) => o.id === dt.targetId)) {
-      outputTypes.push(outputTypeForDiscovered(dt));
+    if (outputTypes.some((o) => o.id === dt.targetId)) continue;
+    // Pi is listed once, above, through the configured gateway push; a Pi export target from the relay is not a second entry.
+    if (["piprogram", "pigateway", "media-relay"].includes(dt.serviceType ?? "")) continue;
+    if (dt.category === "signage") {
+      const key = `${dt.serviceId}:${dt.kind}`;
+      if (sissiServicesSeen.has(key)) continue;
+      sissiServicesSeen.add(key);
     }
+    outputTypes.push(outputTypeForDiscovered(dt));
   }
 
   // Add discovered Valopankki instances if not already exposed via export_targets.
@@ -101,7 +134,11 @@ async function getPublishConfiguration(): Promise<GetPublishConfigurationRespons
     const first = valopankkiInstances[0];
     outputTypes.push({
       id: "valopankki-library",
-      displayName: first.name || "Valopankki (Media Library)",
+      displayName: exportTargetLabel({
+        service: { id: first.id, name: "Valopankki", type: "valopankki" },
+        targetName: "Mediakirjasto",
+        org: serviceOrganization({ metadata: first.metadata, name: first.name }),
+      }),
       contentNoun: "content",
       mediaSlots: [
         {

@@ -51,6 +51,8 @@ export interface DiscoveredExportTarget {
   targetId: string;
   serviceId: string;
   serviceName: string;
+  serviceType?: string;
+  organization?: string;
   venue?: string;
   name: string;
   category: 'slides' | 'signage' | 'broadcast' | 'print' | 'web' | 'social' | string;

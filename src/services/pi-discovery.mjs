@@ -1,8 +1,12 @@
 import { CONFIG, normalizeGatewayUrl } from "../config.mjs";
 import { getBearerToken } from "./auth.mjs";
+import { serviceOrganization } from "./service-labels.mjs";
 
 /** Capabilities that mark an events/calendar service (e.g. Sieve), never a Pi system. */
 const EVENTS_CAPABILITIES = ["events", "calendar", "canva_connector"];
+
+/** Church-year (Anno) capabilities: never a Pi system, even when the entry has no type. */
+const ANNO_CAPABILITIES = ["church_year", "church_year_local", "local_texts"];
 
 /**
  * True when a discovery entry is an events service or otherwise not a Pi system.
@@ -14,6 +18,7 @@ export function isNonPiService(entry) {
   const entryType = typeof entry?.type === "string" ? entry.type.toLowerCase() : "";
   if (NON_PI_SERVICE_TYPES.has(entryType)) return true;
   const caps = Array.isArray(entry?.capabilities) ? entry.capabilities : [];
+  if (caps.some((c) => ANNO_CAPABILITIES.includes(c)) && !entryType.startsWith("pi")) return true;
   return caps.some((c) => EVENTS_CAPABILITIES.includes(c)) && !entryType.startsWith("pi");
 }
 
@@ -32,6 +37,15 @@ const NON_PI_SERVICE_TYPES = new Set([
   "print",
   "saarnavideo",
 ]);
+
+/** Capabilities that mark a Pi system (PiProgram gateway, relay, or canva proxy). */
+const PI_CAPABILITIES = ["slides", "stage_display", "atem", "pi_tunnel_router", "canva_proxy"];
+
+/** @param {any} entry */
+function hasPiCapability(entry) {
+  const caps = Array.isArray(entry?.capabilities) ? entry.capabilities : [];
+  return caps.some((c) => PI_CAPABILITIES.includes(c));
+}
 
 /**
  * @typedef {Object} ServiceAuth
@@ -212,7 +226,8 @@ export async function listPiSystems({
           }
         }
 
-        // 3. Regular discovery filtering
+        // 3. Regular discovery filtering. An untyped entry is only a Pi system when it advertises Pi capabilities.
+        if (!entry.type && !hasPiCapability(entry)) continue;
         if (entry.type && serviceType && entry.type !== serviceType && entry.type !== "pigateway") {
           continue;
         }
@@ -502,6 +517,8 @@ export async function listDiscoveredExportTargets({
           targetId: target.id,
           serviceId: service.id,
           serviceName: service.name,
+          serviceType: typeof service.type === "string" ? service.type.toLowerCase() : undefined,
+          organization: serviceOrganization(service),
           venue: service.venue,
           name: target.name || target.id,
           category: target.category || "slides",
