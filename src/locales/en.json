@@ -600,5 +600,9 @@
   "X5DECk": "GDPR check failed. Export is disabled until every asset is cleared.",
   "2IX2G6": "The GDPR check could not run: {detail}",
   "H0MR7g": "Run the GDPR check before exporting.",
-  "egKNVU": "{name}: {reason}"
+  "egKNVU": "{name}: {reason}",
+  "nCqBVu": "Environment",
+  "WPn40Q": "Which discovered services to list: production or staging.",
+  "5EMCnb": "Production",
+  "RUqAkE": "Staging"
 }

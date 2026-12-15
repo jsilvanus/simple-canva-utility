@@ -600,5 +600,9 @@
   "X5DECk": "GDPR-kontrollen misslyckades. Export är blockerad tills alla material godkänts.",
   "2IX2G6": "GDPR-kontrollen kunde inte köras: {detail}",
   "H0MR7g": "Kör GDPR-kontrollen före export.",
-  "egKNVU": "{name}: {reason}"
+  "egKNVU": "{name}: {reason}",
+  "nCqBVu": "Miljö",
+  "WPn40Q": "Vilka upptäckta tjänster som visas: produktion eller test.",
+  "5EMCnb": "Produktion",
+  "RUqAkE": "Test"
 }
