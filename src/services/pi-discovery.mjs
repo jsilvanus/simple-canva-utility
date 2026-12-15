@@ -362,13 +362,14 @@ export async function listValopankkiInstances({
     });
     if (res.ok) {
       const data = await res.json();
-      const services = Array.isArray(data?.services)
+      const allServices = Array.isArray(data?.services)
         ? data.services
         : Array.isArray(data?.items)
         ? data.items
         : Array.isArray(data)
         ? data
         : [];
+      const services = allServices.filter((s) => isInSelectedEnvironment(s));
 
       const seenUrls = new Set([normalizeGatewayUrl(defaultBank.url)]);
       for (const s of services) {
@@ -441,13 +442,14 @@ export async function listKatrinaSources({
     });
     if (res.ok) {
       const data = await res.json();
-      const services = Array.isArray(data?.services)
+      const allServices = Array.isArray(data?.services)
         ? data.services
         : Array.isArray(data?.items)
         ? data.items
         : Array.isArray(data)
         ? data
         : [];
+      const services = allServices.filter((s) => isInSelectedEnvironment(s));
 
       const seenUrls = new Set([normalizeGatewayUrl(defaultSource.url)]);
       for (const s of services) {
@@ -518,13 +520,14 @@ export async function listDiscoveredExportTargets({
     });
     if (!res.ok) return [];
     const body = await res.json();
-    const services = Array.isArray(body?.services)
+    const allServices = Array.isArray(body?.services)
       ? body.services
       : Array.isArray(body?.items)
       ? body.items
       : Array.isArray(body)
       ? body
       : [];
+    const services = allServices.filter((s) => isInSelectedEnvironment(s));
 
     const resolvedTargets = [];
     for (const service of services) {
@@ -753,7 +756,8 @@ export async function listMapSources({
     const res = await fetchFn(withDiscoveryEnvironment(`${normalizedDiscovery}/api/v1/discovery?type=events`), { method: "GET", headers, signal });
     if (!res.ok) return [];
     const data = await res.json();
-    const services = Array.isArray(data?.services) ? data.services : Array.isArray(data?.items) ? data.items : Array.isArray(data) ? data : [];
+    const allServices = Array.isArray(data?.services) ? data.services : Array.isArray(data?.items) ? data.items : Array.isArray(data) ? data : [];
+    const services = allServices.filter((s) => isInSelectedEnvironment(s));
     return selectMapSources(services);
   } catch {
     return [];

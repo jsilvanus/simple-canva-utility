@@ -600,5 +600,9 @@
   "X5DECk": "GDPR-tarkistus epäonnistui. Vienti on estetty, kunnes kaikki materiaalit on hyväksytty.",
   "2IX2G6": "GDPR-tarkistusta ei voitu suorittaa: {detail}",
   "H0MR7g": "Suorita GDPR-tarkistus ennen vientiä.",
-  "egKNVU": "{name}: {reason}"
+  "egKNVU": "{name}: {reason}",
+  "nCqBVu": "Ympäristö",
+  "WPn40Q": "Näytettävät löydetyt palvelut: tuotanto tai testi.",
+  "5EMCnb": "Tuotanto",
+  "RUqAkE": "Testi"
 }
