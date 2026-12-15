@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useIntl } from "react-intl";
-import { Alert, Badge, Box, Button, Columns, Column, FormField, Rows, Text, TextInput, Title } from "@canva/app-ui-kit";
+import { Alert, Badge, Box, Button, Columns, Column, FormField, Rows, Select, Text, TextInput, Title } from "@canva/app-ui-kit";
 import { CONFIG, saveRuntimeSettings, clearRuntimeSettings, normalizeGatewayUrl } from "../config.mjs";
 import { discoverAllServices } from "../services/pi-discovery.mjs";
 import type { DiscoveryCatalog, DiscoveredService } from "../services/pi-discovery.d.mts";
@@ -14,6 +14,7 @@ export function SettingsForm({ onClose, onSaved }: { onClose?: () => void; onSav
   const intl = useIntl();
   const [tunnusUrl, setTunnusUrl] = useState(CONFIG.tunnusUrl);
   const [piDiscoveryUrl, setPiDiscoveryUrl] = useState(CONFIG.piDiscoveryUrl);
+  const [discoveryEnvironment, setDiscoveryEnvironment] = useState(CONFIG.discoveryEnvironment);
   const [discovering, setDiscovering] = useState(false);
   const [discoveryStatus, setDiscoveryStatus] = useState<string | null>(null);
   const [catalog, setCatalog] = useState<DiscoveryCatalog | null>(null);
@@ -24,7 +25,7 @@ export function SettingsForm({ onClose, onSaved }: { onClose?: () => void; onSav
     setDiscoveryStatus(null);
     setError("");
     try {
-      const result = await discoverAllServices({ discoveryUrl: piDiscoveryUrl });
+      const result = await discoverAllServices({ discoveryUrl: piDiscoveryUrl, environment: discoveryEnvironment });
       setCatalog(result);
       const totalCount = result.all.length;
 
@@ -37,6 +38,7 @@ export function SettingsForm({ onClose, onSaved }: { onClose?: () => void; onSav
       saveRuntimeSettings({
         tunnusUrl,
         piDiscoveryUrl,
+        discoveryEnvironment,
         gatewayUrl,
         gatewayApiKey: CONFIG.gatewayApiKey,
         signageUrl,
@@ -71,6 +73,7 @@ export function SettingsForm({ onClose, onSaved }: { onClose?: () => void; onSav
       saveRuntimeSettings({
         tunnusUrl,
         piDiscoveryUrl,
+        discoveryEnvironment,
         gatewayUrl: CONFIG.gatewayUrl,
         gatewayApiKey: CONFIG.gatewayApiKey,
       });
@@ -112,6 +115,26 @@ export function SettingsForm({ onClose, onSaved }: { onClose?: () => void; onSav
         })}
         value={piDiscoveryUrl}
         control={(props) => <TextInput {...props} type="url" onChange={setPiDiscoveryUrl} />}
+      />
+
+      <FormField
+        label={intl.formatMessage({ defaultMessage: "Environment", description: "Label of the discovery environment switch" })}
+        description={intl.formatMessage({
+          defaultMessage: "Which discovered services to list: production or staging.",
+          description: "Help text under the discovery environment switch",
+        })}
+        value={discoveryEnvironment}
+        control={(props) => (
+          <Select
+            {...props}
+            stretch
+            onChange={(val) => setDiscoveryEnvironment(val)}
+            options={[
+              { value: "production", label: intl.formatMessage({ defaultMessage: "Production", description: "Production environment option" }) },
+              { value: "staging", label: intl.formatMessage({ defaultMessage: "Staging", description: "Staging environment option" }) },
+            ]}
+          />
+        )}
       />
 
       <Button variant="primary" onClick={() => void handleDiscover()} loading={discovering} disabled={discovering} stretch>
