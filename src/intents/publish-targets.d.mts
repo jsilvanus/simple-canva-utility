@@ -99,3 +99,6 @@ export function parseSignageSettings(
   text: string | undefined,
 ): Required<Omit<SignageSettings, "secondsAll">> & { secondsAll?: number };
 
+
+/** Base URL of the discovered PiGraphics ingest (without /api/v1/graphics/canva/push), or undefined for the gateway fallback. */
+export function pigraphicsIngestBase(discoveredTargets: ReadonlyArray<{ targetId?: string; ingestUrl?: string }> | undefined): string | undefined;

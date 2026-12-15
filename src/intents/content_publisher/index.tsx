@@ -15,7 +15,7 @@ import { createGoLiveList, pushContent, waitForTask, pushCanvaGraphic } from "..
 import { publishLeafletToSipsi } from "../../services/sipsi-api.mjs";
 import { exportDesignToValopankki, getTrackedDesignAssets, reportValopankkiExport } from "../../services/valopankki-api.mjs";
 import { renderInCanva } from "../../app/mount";
-import { targetById, validatePublishSettings, decodePublishRef, buildPushPayload } from "../publish-targets.mjs";
+import { targetById, validatePublishSettings, decodePublishRef, buildPushPayload, pigraphicsIngestBase } from "../publish-targets.mjs";
 import { isSignageTarget, publishSignageContent } from "./signage-publisher.mjs";
 import { gdprRecordAllows } from "../../services/gdpr-check.mjs";
 import { listDiscoveredExportTargets, listValopankkiInstances } from "../../services/pi-discovery.mjs";
@@ -273,6 +273,8 @@ async function publishContent({ outputMedia, outputType, publishRef }: PublishCo
     const to = settings.usage?.to || from;
     const useAt = from ? (from === to ? from : `${from}/${to}`) : null;
     const movement = settings.graphics?.movement === "none" ? "cut" : settings.graphics?.movement || "cut";
+    // The discovered PiGraphics ingest (through the relay) when discovery has it; otherwise the configured gateway.
+    const baseUrl = pigraphicsIngestBase(discoveredTargets);
     try {
       for (let index = 0; index < files.length; index += 1) {
         const file = files[index];
@@ -282,6 +284,7 @@ async function publishContent({ outputMedia, outputType, publishRef }: PublishCo
           movement,
           useAt,
           tags: settings.tags,
+          ...(baseUrl ? { baseUrl } : {}),
         });
       }
       if (settings.designId) {
