@@ -15,8 +15,7 @@ import { createGoLiveList, pushContent, waitForTask, pushCanvaGraphic } from "..
 import { publishLeafletToSipsi } from "../../services/sipsi-api.mjs";
 import { exportDesignToValopankki, getTrackedDesignAssets, reportValopankkiExport } from "../../services/valopankki-api.mjs";
 import { renderInCanva } from "../../app/mount";
-import { getTargets, targetById, validatePublishSettings, decodePublishRef, buildPushPayload, pigraphicsIngestBase } from "../publish-targets.mjs";
-import type { Target } from "../publish-targets.mjs";
+import { targetById, validatePublishSettings, decodePublishRef, buildPushPayload, pigraphicsIngestBase } from "../publish-targets.mjs";
 import { isSignageTarget, publishSignageContent } from "./signage-publisher.mjs";
 import { gdprRecordAllows } from "../../services/gdpr-check.mjs";
 import { listDiscoveredExportTargets, listValopankkiInstances } from "../../services/pi-discovery.mjs";
@@ -24,35 +23,6 @@ import { exportTargetLabel, piExportLabel, serviceShortName } from "../../servic
 import type { DiscoveredExportTarget, ValopankkiInstance } from "../../services/pi-discovery.d.mts";
 import { SettingsUi } from "./settings_ui";
 import { PreviewUi } from "./preview_ui";
-
-// One Canva output type per target; Canva lists them as the choices in its publish dialog.
-function outputTypeFor(target: Target): OutputTypeConfiguration {
-  const accepts = target.accepts
-    ? {
-        ...(target.accepts.image ? { image: { format: "png" as const } } : {}),
-        ...(target.accepts.video ? { video: { format: "mp4" as const } } : {}),
-      }
-    : {
-        // Any design size is accepted: a size or ratio that does not match the target only gets a warning
-        // in the preview, so it never blocks publishing.
-        image: target.transparent ? { format: "png" as const, allowTransparentBackground: true } : { format: "png" as const },
-      };
-
-  const isSissi = target.kind === "signage" || target.kind === "signage-view";
-  return {
-    id: target.id,
-    displayName: target.displayName,
-    contentNoun: "content",
-    mediaSlots: [
-      {
-        id: "slides",
-        displayName: "Slides",
-        fileCount: isSissi ? { exact: 1 } : { min: 1 },
-        accepts,
-      },
-    ],
-  };
-}
 
 /**
  * Export picker label from discovery: "<System> - <Description> (<Instance>)". The system is mapped from the
@@ -108,29 +78,17 @@ async function getPublishConfiguration(): Promise<GetPublishConfigurationRespons
 
   const outputTypes: OutputTypeConfiguration[] = [];
 
-  // Pi: both Pi components come from discovery (Simer lists them as "Pi - Program|Graphics <Venue> (<Org>)").
-  // Program keeps id "piprogram" (the gateway push); graphics is "pigraphics-stream" (PiGraphics, ATEM).
-  // The static rows stand in only when discovery did not list that component (offline fallback).
+  // Discovery is the only source of publish targets. Pi components come from Simer's export targets
+  // ("Pi - Program|Graphics <Venue> (<Org>)"): program keeps id "piprogram", graphics is "pigraphics-stream".
   const piTargets = discoveredTargets.filter((t) => ["piprogram", "pigateway", "media-relay"].includes(t.serviceType ?? ""));
   const programTarget = piTargets.find((t) => t.category !== "graphics");
   const graphicsTarget = piTargets.find((t) => t.category === "graphics");
   if (programTarget) {
     outputTypes.push({ ...outputTypeForDiscovered(programTarget), id: "piprogram", displayName: programTarget.name || discoveredTargetLabel(programTarget) });
-  } else {
-    const piStatic = getTargets({ signageUrl: CONFIG.signageUrl }).find((t) => t.id === "piprogram");
-    if (piStatic) outputTypes.push(outputTypeFor(piStatic));
   }
   if (graphicsTarget) {
     outputTypes.push({ ...outputTypeForDiscovered(graphicsTarget), id: "pigraphics-stream", displayName: graphicsTarget.name || discoveredTargetLabel(graphicsTarget) });
-  } else {
-    const atemStatic = getTargets({ signageUrl: CONFIG.signageUrl }).find((t) => t.id === "pigraphics-stream");
-    if (atemStatic) outputTypes.push(outputTypeFor(atemStatic));
   }
-
-  // PiGraphics (Keskuskirkko ATEM) is a fixed stream target. No Pi service advertises it in discovery, so it is
-  // listed here whenever discovery is up; before this it was only added in the offline fallback and never showed.
-  const atemStatic = getTargets({ signageUrl: CONFIG.signageUrl }).find((t) => t.id === "pigraphics-stream");
-  if (atemStatic && !outputTypes.some((o) => o.id === atemStatic.id)) outputTypes.push(outputTypeFor(atemStatic));
 
   // Sissi lists one target per service (screens, web views): the screen or playlist is chosen in the settings.
   const sissiServicesSeen = new Set<string>();
@@ -162,14 +120,6 @@ async function getPublishConfiguration(): Promise<GetPublishConfigurationRespons
         },
       ],
     });
-  }
-
-  // Offline fallback when discovery returned no targets.
-  if (outputTypes.length === 0) {
-    const staticTargets = getTargets({ signageUrl: CONFIG.signageUrl, hasDiscoveredSaarnavideo: false }).filter(
-      (t) => (t.kind !== "signage" && t.kind !== "signage-view" && t.id !== "saarnavideo") || t.enabled,
-    );
-    outputTypes.push(...staticTargets.map(outputTypeFor));
   }
 
   return { status: "completed", outputTypes };
