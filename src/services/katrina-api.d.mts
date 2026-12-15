@@ -49,6 +49,20 @@ export function getKatrinaBaseUrl(baseUrl?: string): string;
 
 export function normalizeMyTenants(body: unknown): KatrinaTenant[];
 
+export interface SourceCollection {
+  id: string;
+  type: string;
+  label: string;
+  default: boolean;
+  enabled: boolean;
+  live: boolean;
+  event_count: number;
+}
+
+export function normalizeSourceCollections(body: unknown): SourceCollection[];
+
+export function fetchSourceCollections(options?: { baseUrl?: string; tenantId?: string }): Promise<SourceCollection[]>;
+
 export function fetchMyTenants(baseUrl?: string): Promise<KatrinaTenant[]>;
 
 export function fetchKatrinaTenants(baseUrl?: string): Promise<KatrinaTenant[]>;
@@ -63,15 +77,16 @@ export function fetchEvents(params?: {
   q?: string;
   page?: number;
   limit?: number;
+  source?: string;
 }): Promise<{ total: number; items: EventItem[] }>;
 
 export function fetchEvent(id: string, options?: { baseUrl?: string; tenantId?: string }): Promise<EventItem>;
 
-export function fetchCategories(options?: { baseUrl?: string; tenantId?: string }): Promise<{
+export function fetchCategories(options?: { baseUrl?: string; tenantId?: string; source?: string }): Promise<{
   categories: string[];
   main_groups: { id: string; name: string }[];
 }>;
 
-export function fetchVenues(options?: { baseUrl?: string; tenantId?: string }): Promise<{
+export function fetchVenues(options?: { baseUrl?: string; tenantId?: string; source?: string }): Promise<{
   venues: { id: string; name: string; address?: string }[];
 }>;

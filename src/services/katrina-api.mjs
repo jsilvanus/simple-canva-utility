@@ -110,6 +110,62 @@ export async function fetchMyTenants(baseUrl) {
   return normalizeMyTenants(await res.json());
 }
 
+/** Query string for tenant-scoped, optionally collection-scoped, endpoints. */
+function collectionQuery(tenantId, source) {
+  const params = new URLSearchParams();
+  if (tenantId && tenantId !== "default") params.set("tenant", tenantId);
+  if (source) params.set("source", source);
+  const qs = params.toString();
+  return qs ? `?${qs}` : "";
+}
+
+/**
+ * @typedef {Object} SourceCollection
+ * @property {string} id
+ * @property {string} type
+ * @property {string} label
+ * @property {boolean} default
+ * @property {boolean} enabled
+ * @property {boolean} live
+ * @property {number} event_count
+ */
+
+/**
+ * Normalizes the body of `GET /api/v1/sources` into collections.
+ * @param {unknown} body
+ * @returns {SourceCollection[]}
+ */
+export function normalizeSourceCollections(body) {
+  const list = Array.isArray(body) ? body : [];
+  return list
+    .filter((c) => c && typeof c === "object" && typeof c.id === "string" && c.id)
+    .map((c) => ({
+      id: c.id,
+      type: typeof c.type === "string" ? c.type : "",
+      label: typeof c.label === "string" && c.label ? c.label : c.id,
+      default: Boolean(c.default),
+      enabled: c.enabled !== false,
+      live: c.live === true,
+      event_count: typeof c.event_count === "number" ? c.event_count : 0,
+    }));
+}
+
+/**
+ * Event collections of one tenant (`GET /api/v1/sources?tenant=`). Throws on failure, so the caller
+ * offers no collections for that tenant.
+ * @param {{ baseUrl?: string; tenantId?: string }} [options]
+ * @returns {Promise<SourceCollection[]>}
+ */
+export async function fetchSourceCollections({ baseUrl, tenantId } = {}) {
+  const base = getKatrinaBaseUrl(baseUrl);
+  const headers = { Accept: "application/json" };
+  const token = await getBearerToken().catch(() => null);
+  if (token) headers["Authorization"] = `Bearer ${token}`;
+  const res = await fetch(`${base}/api/v1/sources${collectionQuery(tenantId)}`, { headers });
+  if (!res.ok) throw new Error(`Sources at ${base} returned HTTP ${res.status}`);
+  return normalizeSourceCollections(await res.json());
+}
+
 /**
  * Fetches events list from Katrina Tunneli API.
  * @param {Object} [params]
@@ -122,6 +178,7 @@ export async function fetchMyTenants(baseUrl) {
  * @param {string} [params.q]
  * @param {number} [params.page=1]
  * @param {number} [params.limit=20]
+ * @param {string} [params.source] Event collection id (see fetchSourceCollections); omitted = the default collection
  * @returns {Promise<{ total: number; items: EventItem[] }>}
  */
 export async function fetchEvents({
@@ -134,6 +191,7 @@ export async function fetchEvents({
   q,
   page = 1,
   limit = 20,
+  source,
 } = {}) {
   const base = getKatrinaBaseUrl(baseUrl);
   const searchParams = new URLSearchParams();
@@ -145,6 +203,7 @@ export async function fetchEvents({
   if (q) searchParams.set("q", q);
   searchParams.set("page", String(page));
   searchParams.set("limit", String(limit));
+  if (source) searchParams.set("source", source);
 
   const url = `${base}/api/v1/events?${searchParams.toString()}`;
   const headers = { Accept: "application/json" };
@@ -184,9 +243,9 @@ export async function fetchEvent(id, { baseUrl, tenantId } = {}) {
  * @param {{ baseUrl?: string; tenantId?: string }} [options]
  * @returns {Promise<{ categories: string[]; main_groups: { id: string; name: string }[] }>}
  */
-export async function fetchCategories({ baseUrl, tenantId } = {}) {
+export async function fetchCategories({ baseUrl, tenantId, source } = {}) {
   const base = getKatrinaBaseUrl(baseUrl);
-  const query = tenantId && tenantId !== "default" ? `?tenant=${encodeURIComponent(tenantId)}` : "";
+  const query = collectionQuery(tenantId, source);
   try {
     const res = await fetch(`${base}/api/v1/categories${query}`);
     if (res.ok) return await res.json();
@@ -202,9 +261,9 @@ export async function fetchCategories({ baseUrl, tenantId } = {}) {
  * @param {{ baseUrl?: string; tenantId?: string }} [options]
  * @returns {Promise<{ venues: { id: string; name: string; address?: string }[] }>}
  */
-export async function fetchVenues({ baseUrl, tenantId } = {}) {
+export async function fetchVenues({ baseUrl, tenantId, source } = {}) {
   const base = getKatrinaBaseUrl(baseUrl);
-  const query = tenantId && tenantId !== "default" ? `?tenant=${encodeURIComponent(tenantId)}` : "";
+  const query = collectionQuery(tenantId, source);
   try {
     const res = await fetch(`${base}/api/v1/venues${query}`);
     if (res.ok) return await res.json();
