@@ -151,6 +151,7 @@ export interface DiscoveryCatalog {
 export function isLocalAnnoService(service: Partial<DiscoveredService> | null | undefined): boolean;
 
 export function discoverAllServices(options?: {
+  environment?: string;
   discoveryUrl?: string;
   fetch?: typeof fetch;
   signal?: AbortSignal;

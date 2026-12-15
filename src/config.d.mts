@@ -11,6 +11,7 @@ export const CONFIG: Readonly<{
   katrinaUrl: string;
   tunnusUrl: string;
   piDiscoveryUrl: string;
+  discoveryEnvironment: string;
   tunnusSignIn: boolean;
   authProvider: string;
   signInLabel: string;
@@ -25,6 +26,7 @@ export function saveRuntimeSettings(settings: {
   valopankkiUrl?: string;
   katrinaUrl?: string;
   piDiscoveryUrl?: string;
+  discoveryEnvironment?: string;
   tunnusUrl?: string;
 }): void;
 export function clearRuntimeSettings(): void;

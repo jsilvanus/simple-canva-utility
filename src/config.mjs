@@ -11,6 +11,9 @@ const env = viteEnv || (typeof process !== "undefined" ? process.env : {});
 
 const STORAGE_KEY = "canva-pieco-app.settings";
 
+/** Same format as the Tunnus environment label: lowercase letters, digits, - and _, 1-32 characters. */
+const DISCOVERY_ENVIRONMENT_PATTERN = /^[a-z0-9_-]{1,32}$/;
+
 function readStored() {
   try {
     const raw = globalThis.localStorage?.getItem(STORAGE_KEY);
@@ -41,7 +44,7 @@ export function normalizeGatewayUrl(value) {
  * stored; an empty string removes it; anything else must pass normalizeGatewayUrl (https only, a
  * path prefix such as https://host/signage is kept). `signagePushKey` follows the same rule.
  */
-export function saveRuntimeSettings({ gatewayUrl, gatewayApiKey, signageUrl, signagePushKey, annoUrl, valopankkiUrl, piDiscoveryUrl, katrinaUrl, tunnusUrl }) {
+export function saveRuntimeSettings({ gatewayUrl, gatewayApiKey, signageUrl, signagePushKey, annoUrl, valopankkiUrl, piDiscoveryUrl, discoveryEnvironment, katrinaUrl, tunnusUrl }) {
   const url = normalizeGatewayUrl(gatewayUrl);
   if (!url) throw new Error("The gateway address must be an https address, for example https://gateway.example.org");
   const previous = readStored();
@@ -63,6 +66,10 @@ export function saveRuntimeSettings({ gatewayUrl, gatewayApiKey, signageUrl, sig
   const discovery = piDiscoveryUrl === undefined ? previous.piDiscoveryUrl : String(piDiscoveryUrl ?? "").trim() ? normalizeGatewayUrl(piDiscoveryUrl) : "";
   if (discovery === null) throw new Error("The Pi Discovery address must be an https address");
   if (discovery) next.piDiscoveryUrl = discovery;
+
+  const envChoice = discoveryEnvironment === undefined ? previous.discoveryEnvironment : String(discoveryEnvironment ?? "").trim();
+  if (envChoice && !DISCOVERY_ENVIRONMENT_PATTERN.test(envChoice)) throw new Error("The discovery environment must be a short label such as production or staging");
+  if (envChoice) next.discoveryEnvironment = envChoice;
 
   const katrina = katrinaUrl === undefined ? previous.katrinaUrl : String(katrinaUrl ?? "").trim() ? normalizeGatewayUrl(katrinaUrl) : "";
   if (katrina === null) throw new Error("The Katrina address must be an https address");
@@ -112,6 +119,11 @@ export const CONFIG = Object.freeze({
   /** Pi Discovery endpoint (defaults to Tunnus, or custom VITE_PI_DISCOVERY_URL / Settings). */
   get piDiscoveryUrl() {
     return normalizeGatewayUrl(readStored().piDiscoveryUrl) || normalizeGatewayUrl(env.VITE_PI_DISCOVERY_URL) || this.tunnusUrl;
+  },
+  /** Environment label used to filter discovery (production or staging). Only filters the list; sign-in and discovery URL are separate. */
+  get discoveryEnvironment() {
+    const stored = readStored().discoveryEnvironment;
+    return typeof stored === "string" && DISCOVERY_ENVIRONMENT_PATTERN.test(stored) ? stored : "production";
   },
   /** Base address of Katrina Tunneli / events API (VITE_KATRINA_URL or Settings). */
   get katrinaUrl() {

@@ -2,6 +2,28 @@ import { CONFIG, normalizeGatewayUrl } from "../config.mjs";
 import { getBearerToken } from "./auth.mjs";
 import { serviceOrganization } from "./service-labels.mjs";
 
+/**
+ * Environment the user picked. "production" is the default and sends no filter; any other label is
+ * sent as ?environment=<label>. Entries with no environment count as production.
+ */
+export function selectedDiscoveryEnvironment() {
+  return CONFIG.discoveryEnvironment || "production";
+}
+
+/** Adds the environment filter to a discovery URL, except for production (no filter). */
+export function withDiscoveryEnvironment(url, environment = selectedDiscoveryEnvironment()) {
+  if (!environment || environment === "production") return url;
+  const parsed = new URL(url);
+  parsed.searchParams.set("environment", environment);
+  return parsed.toString();
+}
+
+/** True when a discovery entry belongs to the selected environment (no environment = production). */
+export function isInSelectedEnvironment(entry, environment = selectedDiscoveryEnvironment()) {
+  const entryEnv = typeof entry?.environment === "string" && entry.environment ? entry.environment : "production";
+  return entryEnv === environment;
+}
+
 /** Capabilities that mark an events/calendar service (e.g. Sieve), never a Pi system. */
 const EVENTS_CAPABILITIES = ["events", "calendar", "canva_connector"];
 
@@ -142,7 +164,7 @@ export async function listPiSystems({
 
   for (const path of candidatePaths) {
     try {
-      const res = await fetchFn(`${normalizedDiscovery}${path}`, {
+      const res = await fetchFn(withDiscoveryEnvironment(`${normalizedDiscovery}${path}`), {
         method: "GET",
         headers,
         signal,
@@ -169,6 +191,7 @@ export async function listPiSystems({
       for (const entry of list) {
         if (!entry || typeof entry !== "object") continue;
         if (isNonPiService(entry)) continue;
+        if (!isInSelectedEnvironment(entry)) continue;
 
         // 1. Check if entry is web-radio-relay (media-relay) aggregating multiple Pi systems
         const isMediaRelay =
@@ -332,7 +355,7 @@ export async function listValopankkiInstances({
     const headers = { Accept: "application/json" };
     if (token) headers["Authorization"] = `Bearer ${token}`;
 
-    const res = await fetchFn(`${normalizedDiscovery}/api/v1/discovery?type=valopankki`, {
+    const res = await fetchFn(withDiscoveryEnvironment(`${normalizedDiscovery}/api/v1/discovery?type=valopankki`), {
       method: "GET",
       headers,
       signal,
@@ -411,7 +434,7 @@ export async function listKatrinaSources({
     const headers = { Accept: "application/json" };
     if (token) headers["Authorization"] = `Bearer ${token}`;
 
-    const res = await fetchFn(`${normalizedDiscovery}/api/v1/discovery?type=events`, {
+    const res = await fetchFn(withDiscoveryEnvironment(`${normalizedDiscovery}/api/v1/discovery?type=events`), {
       method: "GET",
       headers,
       signal,
@@ -488,7 +511,7 @@ export async function listDiscoveredExportTargets({
   }
 
   try {
-    const res = await fetchFn(`${normalizedDiscovery}/api/v1/discovery?capability=export_target`, {
+    const res = await fetchFn(withDiscoveryEnvironment(`${normalizedDiscovery}/api/v1/discovery?capability=export_target`), {
       method: "GET",
       headers,
       signal,
@@ -573,6 +596,7 @@ export function isLocalAnnoService(service) {
 
 export async function discoverAllServices({
   discoveryUrl = CONFIG.piDiscoveryUrl || CONFIG.tunnusUrl,
+  environment = selectedDiscoveryEnvironment(),
   fetch: fetchFn = globalThis.fetch,
   signal,
 } = {}) {
@@ -601,7 +625,7 @@ export async function discoverAllServices({
     const headers = { Accept: "application/json" };
     if (token) headers["Authorization"] = `Bearer ${token}`;
 
-    const res = await fetchFn(`${normalizedDiscovery}/api/v1/discovery`, {
+    const res = await fetchFn(withDiscoveryEnvironment(`${normalizedDiscovery}/api/v1/discovery`, environment), {
       method: "GET",
       headers,
       signal,
@@ -617,8 +641,9 @@ export async function discoverAllServices({
       ? data
       : [];
 
-    result.all = list;
-    for (const service of list) {
+    const selected = list.filter((s) => isInSelectedEnvironment(s, environment));
+    result.all = selected;
+    for (const service of selected) {
       if (!service || typeof service !== "object") continue;
       const type = String(service.type || "").toLowerCase();
       const caps = Array.isArray(service.capabilities) ? service.capabilities : [];
@@ -725,7 +750,7 @@ export async function listMapSources({
     const token = await getBearerToken().catch(() => null);
     const headers = { Accept: "application/json" };
     if (token) headers["Authorization"] = `Bearer ${token}`;
-    const res = await fetchFn(`${normalizedDiscovery}/api/v1/discovery?type=events`, { method: "GET", headers, signal });
+    const res = await fetchFn(withDiscoveryEnvironment(`${normalizedDiscovery}/api/v1/discovery?type=events`), { method: "GET", headers, signal });
     if (!res.ok) return [];
     const data = await res.json();
     const services = Array.isArray(data?.services) ? data.services : Array.isArray(data?.items) ? data.items : Array.isArray(data) ? data : [];
