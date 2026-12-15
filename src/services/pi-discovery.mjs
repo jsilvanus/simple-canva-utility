@@ -11,17 +11,49 @@ export function selectedDiscoveryEnvironment() {
 }
 
 /** Adds the environment filter to a discovery URL, except for production (no filter). */
-export function withDiscoveryEnvironment(url, environment = selectedDiscoveryEnvironment()) {
+export function withDiscoveryEnvironment(
+  url,
+  environment = selectedDiscoveryEnvironment(),
+) {
   if (!environment || environment === "production") return url;
   const parsed = new URL(url);
   parsed.searchParams.set("environment", environment);
   return parsed.toString();
 }
 
-/** True when a discovery entry belongs to the selected environment (no environment = production). */
-export function isInSelectedEnvironment(entry, environment = selectedDiscoveryEnvironment()) {
-  const entryEnv = typeof entry?.environment === "string" && entry.environment ? entry.environment : "production";
+/**
+ * True when a discovery entry belongs to the selected environment. An entry with a null environment
+ * counts as production. An entry without the field at all (a Tunnus that predates the environment
+ * label) cannot be judged, so it is kept rather than hidden.
+ */
+export function isInSelectedEnvironment(
+  entry,
+  environment = selectedDiscoveryEnvironment(),
+) {
+  if (!entry || typeof entry !== "object") return false;
+  if (!("environment" in entry)) return true;
+  const entryEnv =
+    typeof entry.environment === "string" && entry.environment
+      ? entry.environment
+      : "production";
   return entryEnv === environment;
+}
+
+/**
+ * Fetches a discovery URL with the environment filter. If the filtered request fails (for example a
+ * Tunnus that does not know the filter yet), it retries once without it, so discovery never reports
+ * nothing just because of the filter.
+ */
+export async function fetchDiscoveryResponse(
+  fetchFn,
+  url,
+  init,
+  environment = selectedDiscoveryEnvironment(),
+) {
+  const filtered = withDiscoveryEnvironment(url, environment);
+  const res = await fetchFn(filtered, init);
+  if (res.ok || filtered === url) return res;
+  return fetchFn(url, init);
 }
 
 /** Capabilities that mark an events/calendar service (e.g. Sieve), never a Pi system. */
@@ -37,11 +69,19 @@ const ANNO_CAPABILITIES = ["church_year", "church_year_local", "local_texts"];
  * @param {any} entry
  */
 export function isNonPiService(entry) {
-  const entryType = typeof entry?.type === "string" ? entry.type.toLowerCase() : "";
+  const entryType =
+    typeof entry?.type === "string" ? entry.type.toLowerCase() : "";
   if (NON_PI_SERVICE_TYPES.has(entryType)) return true;
   const caps = Array.isArray(entry?.capabilities) ? entry.capabilities : [];
-  if (caps.some((c) => ANNO_CAPABILITIES.includes(c)) && !entryType.startsWith("pi")) return true;
-  return caps.some((c) => EVENTS_CAPABILITIES.includes(c)) && !entryType.startsWith("pi");
+  if (
+    caps.some((c) => ANNO_CAPABILITIES.includes(c)) &&
+    !entryType.startsWith("pi")
+  )
+    return true;
+  return (
+    caps.some((c) => EVENTS_CAPABILITIES.includes(c)) &&
+    !entryType.startsWith("pi")
+  );
 }
 
 /**
@@ -61,7 +101,13 @@ const NON_PI_SERVICE_TYPES = new Set([
 ]);
 
 /** Capabilities that mark a Pi system (PiProgram gateway, relay, or canva proxy). */
-const PI_CAPABILITIES = ["slides", "stage_display", "atem", "pi_tunnel_router", "canva_proxy"];
+const PI_CAPABILITIES = [
+  "slides",
+  "stage_display",
+  "atem",
+  "pi_tunnel_router",
+  "canva_proxy",
+];
 
 /** @param {any} entry */
 function hasPiCapability(entry) {
@@ -164,11 +210,15 @@ export async function listPiSystems({
 
   for (const path of candidatePaths) {
     try {
-      const res = await fetchFn(withDiscoveryEnvironment(`${normalizedDiscovery}${path}`), {
-        method: "GET",
-        headers,
-        signal,
-      });
+      const res = await fetchDiscoveryResponse(
+        fetchFn,
+        `${normalizedDiscovery}${path}`,
+        {
+          method: "GET",
+          headers,
+          signal,
+        },
+      );
       if (!res.ok) continue;
       const body = await res.json();
 
@@ -197,10 +247,17 @@ export async function listPiSystems({
         const isMediaRelay =
           entry.type === "media-relay" ||
           (Array.isArray(entry.capabilities) &&
-            (entry.capabilities.includes("pi_tunnel_router") || entry.capabilities.includes("canva_proxy")));
+            (entry.capabilities.includes("pi_tunnel_router") ||
+              entry.capabilities.includes("canva_proxy")));
 
-        if (isMediaRelay && entry.metadata?.venues && typeof entry.metadata.venues === "object") {
-          for (const [venueKey, venueInfo] of Object.entries(entry.metadata.venues)) {
+        if (
+          isMediaRelay &&
+          entry.metadata?.venues &&
+          typeof entry.metadata.venues === "object"
+        ) {
+          for (const [venueKey, venueInfo] of Object.entries(
+            entry.metadata.venues,
+          )) {
             if (!venueInfo || typeof venueInfo !== "object") continue;
             const canvaUrl = normalizeGatewayUrl(venueInfo.canva_url);
             if (!canvaUrl || seenUrls.has(canvaUrl)) continue;
@@ -208,7 +265,9 @@ export async function listPiSystems({
 
             systems.push({
               id: venueKey,
-              name: String(venueInfo.name || `${entry.name || "Pi System"} (${venueKey})`),
+              name: String(
+                venueInfo.name || `${entry.name || "Pi System"} (${venueKey})`,
+              ),
               gatewayUrl: canvaUrl,
               source: "discovered",
               venue: venueKey,
@@ -233,17 +292,25 @@ export async function listPiSystems({
           const canvaUrl = normalizeGatewayUrl(resolvedCanva);
           if (canvaUrl && !seenUrls.has(canvaUrl)) {
             seenUrls.add(canvaUrl);
-            const venueName = typeof entry.venue === "object" ? entry.venue?.name : entry.venue;
+            const venueName =
+              typeof entry.venue === "object" ? entry.venue?.name : entry.venue;
             systems.push({
               id: String(entry.id || canvaUrl),
               name: String(entry.name || venueName || entry.id || canvaUrl),
               gatewayUrl: canvaUrl,
               source: "discovered",
-              venue: typeof venueName === "string" ? venueName : String(entry.id),
-              online: entry.status === "online" || typeof entry.online === "boolean" ? entry.online : true,
+              venue:
+                typeof venueName === "string" ? venueName : String(entry.id),
+              online:
+                entry.status === "online" || typeof entry.online === "boolean"
+                  ? entry.online
+                  : true,
               type: "piprogram",
               capabilities: ["slides", "stage_display", "atem"],
-              metadata: entry.metadata && typeof entry.metadata === "object" ? entry.metadata : undefined,
+              metadata:
+                entry.metadata && typeof entry.metadata === "object"
+                  ? entry.metadata
+                  : undefined,
             });
             continue;
           }
@@ -251,11 +318,20 @@ export async function listPiSystems({
 
         // 3. Regular discovery filtering. An untyped entry is only a Pi system when it advertises Pi capabilities.
         if (!entry.type && !hasPiCapability(entry)) continue;
-        if (entry.type && serviceType && entry.type !== serviceType && entry.type !== "pigateway") {
+        if (
+          entry.type &&
+          serviceType &&
+          entry.type !== serviceType &&
+          entry.type !== "pigateway"
+        ) {
           continue;
         }
 
-        const rawUrl = entry.endpoint_url || entry.url || entry.gatewayUrl || entry.tunnelUrl;
+        const rawUrl =
+          entry.endpoint_url ||
+          entry.url ||
+          entry.gatewayUrl ||
+          entry.tunnelUrl;
         const url = normalizeGatewayUrl(rawUrl);
         if (!url || seenUrls.has(url)) continue;
         seenUrls.add(url);
@@ -266,12 +342,25 @@ export async function listPiSystems({
           gatewayUrl: url,
           source: "discovered",
           venue: typeof entry.venue === "string" ? entry.venue : undefined,
-          location: typeof entry.location === "string" ? entry.location : typeof entry.venue === "string" ? entry.venue : undefined,
+          location:
+            typeof entry.location === "string"
+              ? entry.location
+              : typeof entry.venue === "string"
+                ? entry.venue
+                : undefined,
           online: typeof entry.online === "boolean" ? entry.online : true,
           type: typeof entry.type === "string" ? entry.type : serviceType,
-          auth: entry.auth && typeof entry.auth === "object" ? entry.auth : undefined,
-          capabilities: Array.isArray(entry.capabilities) ? entry.capabilities : undefined,
-          metadata: entry.metadata && typeof entry.metadata === "object" ? entry.metadata : undefined,
+          auth:
+            entry.auth && typeof entry.auth === "object"
+              ? entry.auth
+              : undefined,
+          capabilities: Array.isArray(entry.capabilities)
+            ? entry.capabilities
+            : undefined,
+          metadata:
+            entry.metadata && typeof entry.metadata === "object"
+              ? entry.metadata
+              : undefined,
         });
       }
 
@@ -302,7 +391,8 @@ export function resolveExportTargetIngestUrl(target, service) {
   if (typeof rawUrl === "string" && /^https?:\/\//i.test(rawUrl)) {
     return rawUrl;
   }
-  const baseUrl = service?.endpoint_url || service?.gatewayUrl || service?.url || "";
+  const baseUrl =
+    service?.endpoint_url || service?.gatewayUrl || service?.url || "";
   const path = target.ingest.path || "";
   if (!baseUrl) return path;
 
@@ -339,8 +429,12 @@ export async function listValopankkiInstances({
   const defaultBank = {
     id: "primary",
     name: "Riihimäen seurakunta (Päävalopankki)",
-    url: CONFIG.valopankkiUrl || "https://kehitys.riihimaenseurakunta.fi/valopankki",
-    endpoint_url: CONFIG.valopankkiUrl || "https://kehitys.riihimaenseurakunta.fi/valopankki",
+    url:
+      CONFIG.valopankkiUrl ||
+      "https://kehitys.riihimaenseurakunta.fi/valopankki",
+    endpoint_url:
+      CONFIG.valopankkiUrl ||
+      "https://kehitys.riihimaenseurakunta.fi/valopankki",
     venue: "parish-wide",
     source: "configured",
   };
@@ -355,29 +449,39 @@ export async function listValopankkiInstances({
     const headers = { Accept: "application/json" };
     if (token) headers["Authorization"] = `Bearer ${token}`;
 
-    const res = await fetchFn(withDiscoveryEnvironment(`${normalizedDiscovery}/api/v1/discovery?type=valopankki`), {
-      method: "GET",
-      headers,
-      signal,
-    });
+    const res = await fetchDiscoveryResponse(
+      fetchFn,
+      `${normalizedDiscovery}/api/v1/discovery?type=valopankki`,
+      {
+        method: "GET",
+        headers,
+        signal,
+      },
+    );
     if (res.ok) {
       const data = await res.json();
       const allServices = Array.isArray(data?.services)
         ? data.services
         : Array.isArray(data?.items)
-        ? data.items
-        : Array.isArray(data)
-        ? data
-        : [];
+          ? data.items
+          : Array.isArray(data)
+            ? data
+            : [];
       const services = allServices.filter((s) => isInSelectedEnvironment(s));
 
       const seenUrls = new Set([normalizeGatewayUrl(defaultBank.url)]);
       for (const s of services) {
         if (!s || typeof s !== "object") continue;
-        const serviceType = typeof s.type === "string" ? s.type.toLowerCase() : "";
+        const serviceType =
+          typeof s.type === "string" ? s.type.toLowerCase() : "";
         const caps = Array.isArray(s.capabilities) ? s.capabilities : [];
         if (serviceType && serviceType !== "valopankki") continue;
-        if (!serviceType && !caps.includes("media_bank") && !caps.includes("asset_library")) continue;
+        if (
+          !serviceType &&
+          !caps.includes("media_bank") &&
+          !caps.includes("asset_library")
+        )
+          continue;
         const rawUrl = s.endpoint_url || s.url;
         const norm = normalizeGatewayUrl(rawUrl);
         if (!norm || seenUrls.has(norm)) continue;
@@ -391,7 +495,10 @@ export async function listValopankkiInstances({
           venue: typeof s.venue === "string" ? s.venue : undefined,
           source: "discovered",
           auth: s.auth && typeof s.auth === "object" ? s.auth : undefined,
-          metadata: s.metadata && typeof s.metadata === "object" ? s.metadata : undefined,
+          metadata:
+            s.metadata && typeof s.metadata === "object"
+              ? s.metadata
+              : undefined,
         });
       }
     }
@@ -419,8 +526,12 @@ export async function listKatrinaSources({
   const defaultSource = {
     id: "primary",
     name: "Riihimäki (Katrina)",
-    url: normalizeGatewayUrl(CONFIG.katrinaUrl) || "https://events.riihimaenseurakunta.fi",
-    endpoint_url: normalizeGatewayUrl(CONFIG.katrinaUrl) || "https://events.riihimaenseurakunta.fi",
+    url:
+      normalizeGatewayUrl(CONFIG.katrinaUrl) ||
+      "https://events.riihimaenseurakunta.fi",
+    endpoint_url:
+      normalizeGatewayUrl(CONFIG.katrinaUrl) ||
+      "https://events.riihimaenseurakunta.fi",
     venue: "primary",
     source: "configured",
   };
@@ -435,29 +546,44 @@ export async function listKatrinaSources({
     const headers = { Accept: "application/json" };
     if (token) headers["Authorization"] = `Bearer ${token}`;
 
-    const res = await fetchFn(withDiscoveryEnvironment(`${normalizedDiscovery}/api/v1/discovery?type=events`), {
-      method: "GET",
-      headers,
-      signal,
-    });
+    const res = await fetchDiscoveryResponse(
+      fetchFn,
+      `${normalizedDiscovery}/api/v1/discovery?type=events`,
+      {
+        method: "GET",
+        headers,
+        signal,
+      },
+    );
     if (res.ok) {
       const data = await res.json();
       const allServices = Array.isArray(data?.services)
         ? data.services
         : Array.isArray(data?.items)
-        ? data.items
-        : Array.isArray(data)
-        ? data
-        : [];
+          ? data.items
+          : Array.isArray(data)
+            ? data
+            : [];
       const services = allServices.filter((s) => isInSelectedEnvironment(s));
 
       const seenUrls = new Set([normalizeGatewayUrl(defaultSource.url)]);
       for (const s of services) {
         if (!s || typeof s !== "object") continue;
-        const serviceType = typeof s.type === "string" ? s.type.toLowerCase() : "";
+        const serviceType =
+          typeof s.type === "string" ? s.type.toLowerCase() : "";
         const caps = Array.isArray(s.capabilities) ? s.capabilities : [];
-        if (serviceType && serviceType !== "events" && serviceType !== "katrina") continue;
-        if (!serviceType && !caps.includes("events") && !caps.includes("calendar")) continue;
+        if (
+          serviceType &&
+          serviceType !== "events" &&
+          serviceType !== "katrina"
+        )
+          continue;
+        if (
+          !serviceType &&
+          !caps.includes("events") &&
+          !caps.includes("calendar")
+        )
+          continue;
         const rawUrl = s.endpoint_url || s.url;
         const norm = normalizeGatewayUrl(rawUrl);
         if (!norm || seenUrls.has(norm)) continue;
@@ -471,7 +597,10 @@ export async function listKatrinaSources({
           venue: typeof s.venue === "string" ? s.venue : undefined,
           source: "discovered",
           auth: s.auth && typeof s.auth === "object" ? s.auth : undefined,
-          metadata: s.metadata && typeof s.metadata === "object" ? s.metadata : undefined,
+          metadata:
+            s.metadata && typeof s.metadata === "object"
+              ? s.metadata
+              : undefined,
         });
       }
     }
@@ -513,20 +642,24 @@ export async function listDiscoveredExportTargets({
   }
 
   try {
-    const res = await fetchFn(withDiscoveryEnvironment(`${normalizedDiscovery}/api/v1/discovery?capability=export_target`), {
-      method: "GET",
-      headers,
-      signal,
-    });
+    const res = await fetchDiscoveryResponse(
+      fetchFn,
+      `${normalizedDiscovery}/api/v1/discovery?capability=export_target`,
+      {
+        method: "GET",
+        headers,
+        signal,
+      },
+    );
     if (!res.ok) return [];
     const body = await res.json();
     const allServices = Array.isArray(body?.services)
       ? body.services
       : Array.isArray(body?.items)
-      ? body.items
-      : Array.isArray(body)
-      ? body
-      : [];
+        ? body.items
+        : Array.isArray(body)
+          ? body
+          : [];
     const services = allServices.filter((s) => isInSelectedEnvironment(s));
 
     const resolvedTargets = [];
@@ -537,30 +670,47 @@ export async function listDiscoveredExportTargets({
 
       for (const target of targets) {
         if (!target || typeof target !== "object") continue;
-        if (category && target.category && target.category !== category) continue;
+        if (category && target.category && target.category !== category)
+          continue;
 
         resolvedTargets.push({
           targetId: target.id,
           serviceId: service.id,
           serviceName: service.name,
-          serviceType: typeof service.type === "string" ? service.type.toLowerCase() : undefined,
+          serviceType:
+            typeof service.type === "string"
+              ? service.type.toLowerCase()
+              : undefined,
           organization: serviceOrganization(service),
-          description: typeof target.description === "string" && target.description.trim() ? target.description.trim() : undefined,
+          description:
+            typeof target.description === "string" && target.description.trim()
+              ? target.description.trim()
+              : undefined,
           venue: service.venue,
           name: target.name || target.id,
           category: target.category || "slides",
           aspectRatio: target.aspect_ratio || "16:9",
           resolution: target.resolution || { width: 1920, height: 1080 },
           formats: Array.isArray(target.formats) ? target.formats : ["png"],
-          documentSize: typeof target.document_size === "string" ? target.document_size : "a4",
+          documentSize:
+            typeof target.document_size === "string"
+              ? target.document_size
+              : "a4",
           multiPage: Boolean(target.multi_page),
           alphaChannel: Boolean(target.alpha_channel),
           ingestUrl: resolveExportTargetIngestUrl(target, service),
           // Sissi marks each target as a screen or a web view; older entries fall back to the -views service id.
-          kind: target.kind === "view" || target.kind === "screen"
-            ? target.kind
-            : String(service.id || "").endsWith("-views") ? "view" : "screen",
-          signageBaseUrl: String(resolveExportTargetIngestUrl(target, service) || "").replace(/\/api\/v1\/push\/?$/, "") || undefined,
+          kind:
+            target.kind === "view" || target.kind === "screen"
+              ? target.kind
+              : String(service.id || "").endsWith("-views")
+                ? "view"
+                : "screen",
+          signageBaseUrl:
+            String(resolveExportTargetIngestUrl(target, service) || "").replace(
+              /\/api\/v1\/push\/?$/,
+              "",
+            ) || undefined,
           method: target.ingest?.method || "POST",
           auth: resolveExportTargetAuth(target, service),
           prefillRules: target.prefill_rules || { extract_text: false },
@@ -594,7 +744,11 @@ export async function listDiscoveredExportTargets({
  */
 export function isLocalAnnoService(service) {
   const caps = Array.isArray(service?.capabilities) ? service.capabilities : [];
-  return caps.includes("church_year_local") || caps.includes("local_texts") || service?.metadata?.source === "local";
+  return (
+    caps.includes("church_year_local") ||
+    caps.includes("local_texts") ||
+    service?.metadata?.source === "local"
+  );
 }
 
 export async function discoverAllServices({
@@ -628,28 +782,36 @@ export async function discoverAllServices({
     const headers = { Accept: "application/json" };
     if (token) headers["Authorization"] = `Bearer ${token}`;
 
-    const res = await fetchFn(withDiscoveryEnvironment(`${normalizedDiscovery}/api/v1/discovery`, environment), {
-      method: "GET",
-      headers,
-      signal,
-    });
+    const res = await fetchDiscoveryResponse(
+      fetchFn,
+      `${normalizedDiscovery}/api/v1/discovery`,
+      {
+        method: "GET",
+        headers,
+        signal,
+      },
+    );
     if (!res.ok) return result;
 
     const data = await res.json();
     const list = Array.isArray(data?.services)
       ? data.services
       : Array.isArray(data?.items)
-      ? data.items
-      : Array.isArray(data)
-      ? data
-      : [];
+        ? data.items
+        : Array.isArray(data)
+          ? data
+          : [];
 
-    const selected = list.filter((s) => isInSelectedEnvironment(s, environment));
+    const selected = list.filter((s) =>
+      isInSelectedEnvironment(s, environment),
+    );
     result.all = selected;
     for (const service of selected) {
       if (!service || typeof service !== "object") continue;
       const type = String(service.type || "").toLowerCase();
-      const caps = Array.isArray(service.capabilities) ? service.capabilities : [];
+      const caps = Array.isArray(service.capabilities)
+        ? service.capabilities
+        : [];
       // Events services (Sieve) are listed under events only, never as Pi, signage or print systems.
       if (type === "events" || type === "katrina") {
         result.eventsServices.push(service);
@@ -676,19 +838,41 @@ export async function discoverAllServices({
       ) {
         result.signageServices.push(service);
       }
-      if (type === "valopankki" || caps.includes("asset_library") || caps.includes("media_bank")) {
+      if (
+        type === "valopankki" ||
+        caps.includes("asset_library") ||
+        caps.includes("media_bank")
+      ) {
         result.valopankkiServices.push(service);
       }
-      if (type === "anno" || type === "anno-api" || type === "vuosi" || caps.includes("church_year") || caps.includes("church_year_local")) {
+      if (
+        type === "anno" ||
+        type === "anno-api" ||
+        type === "vuosi" ||
+        caps.includes("church_year") ||
+        caps.includes("church_year_local")
+      ) {
         result.annoServices.push(service);
         // Source decides the group: local providers (church_year_local / source "local") are kept apart from official ones.
         if (isLocalAnnoService(service)) result.annoLocalServices.push(service);
         else result.annoOfficialServices.push(service);
       }
-      if (type === "events" || type === "katrina" || caps.includes("events") || (caps.includes("calendar") && type !== "anno" && type !== "anno-api" && type !== "vuosi")) {
+      if (
+        type === "events" ||
+        type === "katrina" ||
+        caps.includes("events") ||
+        (caps.includes("calendar") &&
+          type !== "anno" &&
+          type !== "anno-api" &&
+          type !== "vuosi")
+      ) {
         result.eventsServices.push(service);
       }
-      if (type === "saarnavideo" || caps.includes("video_archive") || caps.includes("sermon_video")) {
+      if (
+        type === "saarnavideo" ||
+        caps.includes("video_archive") ||
+        caps.includes("sermon_video")
+      ) {
         result.saarnavideoServices.push(service);
       }
       if (type === "print" || caps.includes("print_leaflet")) {
@@ -728,7 +912,8 @@ export function selectMapSources(services) {
       venue: typeof s.venue === "string" ? s.venue : undefined,
       source: "discovered",
       auth: s.auth && typeof s.auth === "object" ? s.auth : undefined,
-      metadata: s.metadata && typeof s.metadata === "object" ? s.metadata : undefined,
+      metadata:
+        s.metadata && typeof s.metadata === "object" ? s.metadata : undefined,
     });
   }
   return sources;
@@ -753,10 +938,20 @@ export async function listMapSources({
     const token = await getBearerToken().catch(() => null);
     const headers = { Accept: "application/json" };
     if (token) headers["Authorization"] = `Bearer ${token}`;
-    const res = await fetchFn(withDiscoveryEnvironment(`${normalizedDiscovery}/api/v1/discovery?type=events`), { method: "GET", headers, signal });
+    const res = await fetchDiscoveryResponse(
+      fetchFn,
+      `${normalizedDiscovery}/api/v1/discovery?type=events`,
+      { method: "GET", headers, signal },
+    );
     if (!res.ok) return [];
     const data = await res.json();
-    const allServices = Array.isArray(data?.services) ? data.services : Array.isArray(data?.items) ? data.items : Array.isArray(data) ? data : [];
+    const allServices = Array.isArray(data?.services)
+      ? data.services
+      : Array.isArray(data?.items)
+        ? data.items
+        : Array.isArray(data)
+          ? data
+          : [];
     const services = allServices.filter((s) => isInSelectedEnvironment(s));
     return selectMapSources(services);
   } catch {
