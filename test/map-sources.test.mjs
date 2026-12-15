@@ -62,3 +62,17 @@ test("tenants/mine body becomes tenant objects, dropping entries without an id",
   );
   assert.deepEqual(normalizeMyTenants({ tenants: [] }), []);
 });
+
+test("sources body becomes collections with live and default flags", async () => {
+  const { normalizeSourceCollections } = await import("../src/services/katrina-api.mjs");
+  const out = normalizeSourceCollections([
+    { id: "kirkon", type: "katrina", label: "Kirkon tapahtumat", default: true, enabled: true, live: true, event_count: 12, horizon: {} },
+    { id: "old", type: "ics", enabled: false, live: false },
+    { type: "ics" },
+  ]);
+  assert.deepEqual(out, [
+    { id: "kirkon", type: "katrina", label: "Kirkon tapahtumat", default: true, enabled: true, live: true, event_count: 12 },
+    { id: "old", type: "ics", label: "old", default: false, enabled: false, live: false, event_count: 0 },
+  ]);
+  assert.deepEqual(normalizeSourceCollections({}), []);
+});

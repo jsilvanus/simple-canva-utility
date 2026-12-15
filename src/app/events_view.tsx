@@ -20,9 +20,10 @@ import {
   fetchCategories,
   fetchEvents,
   fetchMyTenants,
+  fetchSourceCollections,
   fetchVenues,
 } from "../services/katrina-api.mjs";
-import type { EventItem, KatrinaTenant } from "../services/katrina-api.mjs";
+import type { EventItem, KatrinaTenant, SourceCollection } from "../services/katrina-api.mjs";
 import { eventSourceLabel } from "../services/event-source-label.mjs";
 
 import { listKatrinaSources } from "../services/pi-discovery.mjs";
@@ -67,6 +68,9 @@ const tenantKey = (sourceId: string, tenantId: string) => `${sourceId}::${tenant
 export function EventsView({ notify }: Props) {
   const intl = useIntl();
   const [sourcesData, setSourcesData] = useState<SourceWithTenants[]>([]);
+  // Live event collections per parish, keyed by tenantKey. "" in `collection` means each parish's default.
+  const [collectionsByTarget, setCollectionsByTarget] = useState<Record<string, SourceCollection[]>>({});
+  const [collection, setCollection] = useState<string>("");
   const [enabledTenants, setEnabledTenants] = useState<Record<string, boolean>>({});
   const [parishPopoverOpen, setParishPopoverOpen] = useState(false);
   const parishPopoverRef = useRef<HTMLDivElement | null>(null);
@@ -146,6 +150,21 @@ export function EventsView({ notify }: Props) {
           });
         }
         setEnabledTenants(initialEnabled);
+
+        // Live collections only; a parish whose list fails offers none.
+        const collectionEntries = await Promise.all(
+          withTenants.flatMap((entry) =>
+            entry.tenants.map(async (t) => {
+              const list = await fetchSourceCollections({
+                baseUrl: entry.source.endpoint_url || entry.source.url,
+                tenantId: t.id,
+              }).catch(() => [] as SourceCollection[]);
+              return [tenantKey(entry.source.id, t.id), list.filter((c) => c.enabled && c.live)] as const;
+            }),
+          ),
+        );
+        if (!active) return;
+        setCollectionsByTarget(Object.fromEntries(collectionEntries));
       } catch {
         // Sources that fail to list show no parishes
       }
@@ -172,6 +191,23 @@ export function EventsView({ notify }: Props) {
     [sourcesData],
   );
 
+  const collectionOptions = useMemo(() => {
+    const seen = new Map<string, string>();
+    for (const { source, tenant } of activeTargets) {
+      for (const c of collectionsByTarget[tenantKey(source.id, tenant.id)] ?? []) {
+        if (!seen.has(c.id)) seen.set(c.id, c.label);
+      }
+    }
+    return Array.from(seen, ([value, label]) => ({ value, label }));
+  }, [activeTargets, collectionsByTarget]);
+
+  /** Which collection to query for one parish: the chosen one (skipped if that parish lacks it), or its default. */
+  const collectionScope = (sourceId: string, tenantId: string): { skip: boolean; source?: string } => {
+    if (!collection) return { skip: false, source: undefined };
+    const has = (collectionsByTarget[tenantKey(sourceId, tenantId)] ?? []).some((c) => c.id === collection);
+    return has ? { skip: false, source: collection } : { skip: true };
+  };
+
   const [categoriesList, setCategoriesList] = useState<string[]>([]);
   const [mainGroupsList, setMainGroupsList] = useState<{ id: string; name: string }[]>([]);
   const [venuesList, setVenuesList] = useState<{ id: string; name: string }[]>([]);
@@ -189,10 +225,12 @@ export function EventsView({ notify }: Props) {
       try {
         const results = await Promise.all(
           activeTargets.map(async ({ source, tenant }) => {
+            const scope = collectionScope(source.id, tenant.id);
+            if (scope.skip) return null;
             const baseUrl = source.endpoint_url || source.url;
             const [catRes, venRes] = await Promise.all([
-              fetchCategories({ baseUrl, tenantId: tenant.id }),
-              fetchVenues({ baseUrl, tenantId: tenant.id }),
+              fetchCategories({ baseUrl, tenantId: tenant.id, source: scope.source }),
+              fetchVenues({ baseUrl, tenantId: tenant.id, source: scope.source }),
             ]);
             return { catRes, venRes };
           }),
@@ -201,7 +239,9 @@ export function EventsView({ notify }: Props) {
         const cats = new Set<string>();
         const groupsMap = new Map<string, { id: string; name: string }>();
         const venuesMap = new Map<string, { id: string; name: string }>();
-        for (const { catRes, venRes } of results) {
+        for (const r of results) {
+          if (!r) continue;
+          const { catRes, venRes } = r;
           for (const c of catRes.categories || []) {
             if (c) cats.add(c);
           }
@@ -222,7 +262,7 @@ export function EventsView({ notify }: Props) {
     return () => {
       active = false;
     };
-  }, [activeTargets]);
+  }, [activeTargets, collection, collectionsByTarget]);
 
   // Compute date limits based on filter
   const getDateRange = useCallback(() => {
@@ -266,10 +306,13 @@ export function EventsView({ notify }: Props) {
       // One failing source must not hide the others: collect per-target results and errors.
       const settled = await Promise.allSettled(
         activeTargets.map(async ({ source, tenant }) => {
+          const scope = collectionScope(source.id, tenant.id);
+          if (scope.skip) return [];
           const baseUrl = source.endpoint_url || source.url;
           const res = await fetchEvents({
             baseUrl,
             tenantId: tenant.id,
+            source: scope.source,
             startDate,
             endDate,
             category: category !== "all" ? category : undefined,
@@ -307,7 +350,7 @@ export function EventsView({ notify }: Props) {
     } finally {
       setLoading(false);
     }
-  }, [sourcesData.length, activeTargets, getDateRange, customDateFilter, category, venue, debouncedSearch, notify]);
+  }, [sourcesData.length, activeTargets, getDateRange, customDateFilter, category, venue, debouncedSearch, notify, collection, collectionsByTarget]);
 
   useEffect(() => {
     void loadEvents();
@@ -702,6 +745,26 @@ export function EventsView({ notify }: Props) {
       {/* Header Banner with Multi-Parish / Multi-Tenant Floating Toggle Box + Automatic Fill */}
       <Box padding="1.5u" background="neutralSubtle">
         <Rows spacing="1u">
+          {collectionOptions.length > 0 && (
+            <FormField
+              label={intl.formatMessage({ defaultMessage: "Collection", description: "Event collection picker label" })}
+              value={collection}
+              control={(props) => (
+                <Select
+                  {...props}
+                  stretch
+                  onChange={(v) => setCollection(String(v))}
+                  options={[
+                    {
+                      value: "",
+                      label: intl.formatMessage({ defaultMessage: "Default collection", description: "Default event collection" }),
+                    },
+                    ...collectionOptions,
+                  ]}
+                />
+              )}
+            />
+          )}
           <Columns spacing="1u" alignY="center">
             <Column width="content">
               <Title size="small">
