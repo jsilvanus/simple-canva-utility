@@ -346,3 +346,18 @@ export function parseSignageSettings(text) {
     ...(typeof o.disableOn === "string" ? { disableOn: o.disableOn } : {}),
   };
 }
+
+const PIGRAPHICS_PUSH_SUFFIX = /\/api\/v1\/graphics\/canva\/push\/?$/;
+
+/**
+ * Base URL for PiGraphics graphics pushes, from the discovered PiGraphics export target (Simer ingest). The gateway
+ * request helper adds /api/v1/graphics/canva/push itself, so the discovered ingest's suffix is removed. Undefined when
+ * discovery has no PiGraphics target with a usable ingest: the caller then falls back to the configured gateway.
+ */
+export function pigraphicsIngestBase(discoveredTargets) {
+  const target = (Array.isArray(discoveredTargets) ? discoveredTargets : []).find(
+    (t) => t?.targetId === "pigraphics-stream" && typeof t.ingestUrl === "string" && PIGRAPHICS_PUSH_SUFFIX.test(t.ingestUrl),
+  );
+  if (!target) return undefined;
+  return target.ingestUrl.replace(PIGRAPHICS_PUSH_SUFFIX, "");
+}
