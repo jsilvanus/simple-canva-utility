@@ -476,6 +476,27 @@ export async function pushCanvaGraphic({
 }
 
 /**
+ * Creates a PiGraphics template from a Canva page. `body` comes from buildTemplateImportPayload. The base is the
+ * discovered PiGraphics ingest (see pigraphicsIngestBase) or the configured gateway, the same as the graphics push.
+ * Not yet served by every PiGraphics build: a 404 is reported as such.
+ */
+export async function importPigraphicsTemplate({ body, gatewayUrl = null, baseUrl = null }) {
+  try {
+    return await apiRequest("/api/v1/graphics/templates/import-canva", {
+      method: "POST",
+      baseUrl: baseUrl || gatewayUrl,
+      body: JSON.stringify(body),
+      timeoutMs: 20000,
+    });
+  } catch (err) {
+    if (err instanceof GatewayError && err.status === 404) {
+      throw new GatewayError("This PiGraphics version does not support Canva templates yet.", 404, err.details);
+    }
+    throw err;
+  }
+}
+
+/**
  * Takes active ATEM graphic keyer (USK or DSK) off air.
  */
 export async function setCanvaGraphicOffAir({ keyer = "usk", index = 1, gatewayUrl = null, baseUrl = null } = {}) {
