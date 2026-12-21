@@ -604,5 +604,14 @@
   "nCqBVu": "Miljö",
   "WPn40Q": "Vilka upptäckta tjänster som visas: produktion eller test.",
   "5EMCnb": "Produktion",
-  "RUqAkE": "Test"
+  "RUqAkE": "Test",
+  "FQ0zeA": "Skapar PiGraphics-mallen…",
+  "uW/9X0": "PiGraphics-mall skapad: {name}, {fields, plural, one {# fält} other {# fält}}.",
+  "R744gz": "Exportera mall till PiGraphics",
+  "wdYkgO": "Vad är en mall?",
+  "3E8W/1": "En mall skapas i PiGraphics från den här Canva-sidan. Textrutor med '{Namn}'-text blir fält som fylls i senare.",
+  "u9lJxn": "Ett fält skapas genom att skriva fältnamnet inom klammerparenteser i en textruta, till exempel '{Rubrik}'. Övrig text blir kvar som fast design.",
+  "DD0vOc": "Mallen syns i picontrol. Fälten fylls i där, eller senare från fyllnadspanelen.",
+  "cxPe16": "Endast en teckenstil per ruta behålls, teckensnittsfamiljen följer inte med, och tabeller och övertoningar stöds inte.",
+  "WU1ItI": "Själva exporten publicerar eller visar inget på sändning."
 }

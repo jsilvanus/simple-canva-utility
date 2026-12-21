@@ -604,5 +604,14 @@
   "nCqBVu": "Environment",
   "WPn40Q": "Which discovered services to list: production or staging.",
   "5EMCnb": "Production",
-  "RUqAkE": "Staging"
+  "RUqAkE": "Staging",
+  "FQ0zeA": "Creating the PiGraphics template…",
+  "uW/9X0": "Template created in PiGraphics: {name}, {fields, plural, one {# field} other {# fields}}.",
+  "R744gz": "Export template to PiGraphics",
+  "wdYkgO": "What is a template?",
+  "3E8W/1": "A template is created in PiGraphics from this Canva page. Boxes with '{Name}'-style text become fields that are filled in later.",
+  "u9lJxn": "To make a field, type the field name in braces in a text box, for example '{Title}'. Other text stays as fixed design.",
+  "DD0vOc": "The template appears in picontrol. Fields are filled there, or later from the fill-in panel.",
+  "cxPe16": "Only one font style per box is kept, the font family is not carried over, and tables and gradient fills are not supported.",
+  "WU1ItI": "Nothing is published or shown on air by the export itself."
 }

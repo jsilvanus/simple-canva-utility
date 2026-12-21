@@ -52,7 +52,8 @@ function readStyle(textRange) {
 /**
  * Walks Canva page elements and returns the template fields in reading order (top, then left), with group offsets
  * applied. `elements` is the page's element list (an iterable, array or list with length).
- * Returns { fields, warnings } where warnings lists "mixedStyle:<key>" and "duplicateKey:<key>" notes.
+ * Returns { fields, refs, warnings }: refs[i] is { list, element } for fields[i], and warnings lists
+ * "mixedStyle:<key>" and "duplicateKey:<key>" notes.
  */
 export function collectTemplateFields(elements) {
   const found = [];
@@ -66,6 +67,7 @@ export function collectTemplateFields(elements) {
         if (!key) continue;
         const { style, mixedStyle } = readStyle(el.text);
         found.push({
+          ref: { list, element: el },
           key,
           top,
           left,
@@ -91,7 +93,12 @@ export function collectTemplateFields(elements) {
     if (seen.has(f.key)) warnings.push(`duplicateKey:${f.key}`);
     seen.add(f.key);
   }
-  return { fields: found.map(({ mixedStyle, ...field }) => field), warnings };
+  // `refs` are the element-list positions of each field (for the export, which removes and restores them).
+  return {
+    fields: found.map(({ mixedStyle, ref, ...field }) => field),
+    refs: found.map((f) => f.ref),
+    warnings,
+  };
 }
 
 /**
