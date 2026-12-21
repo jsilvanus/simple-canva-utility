@@ -17,7 +17,7 @@ import { exportDesignToValopankki, getTrackedDesignAssets, reportValopankkiExpor
 import { renderInCanva } from "../../app/mount";
 import { targetById, validatePublishSettings, decodePublishRef, buildPushPayload, pigraphicsIngestBase } from "../publish-targets.mjs";
 import { isSignageTarget, publishSignageContent } from "./signage-publisher.mjs";
-import { gdprRecordAllows } from "../../services/gdpr-check.mjs";
+import { rightsRecordAllows } from "../../services/rights-check.mjs";
 import { listDiscoveredExportTargets, listValopankkiInstances } from "../../services/pi-discovery.mjs";
 import { exportTargetLabel, piExportLabel, serviceShortName } from "../../services/service-labels.mjs";
 import type { DiscoveredExportTarget, ValopankkiInstance } from "../../services/pi-discovery.d.mts";
@@ -134,13 +134,13 @@ function renderPreviewUi(request: RenderPreviewUiRequest) {
 }
 
 async function publishContent({ outputMedia, outputType, publishRef }: PublishContentRequest): Promise<PublishContentResponse> {
-  // GDPR gate for every export target: the settings UI stores the check record with the publish settings.
-  const gdprRecord = (decodePublishRef(publishRef) as { gdpr?: { passed?: boolean; fingerprint?: string } }).gdpr;
-  if (!gdprRecordAllows(gdprRecord)) {
+  // rights gate for every export target: the settings UI stores the check record with the publish settings.
+  const rightsRecord = (decodePublishRef(publishRef) as { rights?: { passed?: boolean; fingerprint?: string } }).rights;
+  if (!rightsRecordAllows(rightsRecord)) {
     return {
       status: "app_error",
-      message: "The GDPR check has not passed for this design. Run the GDPR check before exporting.",
-      appDefinedPayload: "gdpr_check_required",
+      message: "The rights check has not passed for this design. Run the rights check before exporting.",
+      appDefinedPayload: "rights_check_required",
     };
   }
 

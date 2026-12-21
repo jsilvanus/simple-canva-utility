@@ -40,6 +40,7 @@ import { TypeFilterButton } from "./type_filter_button";
 import { EMPTY_DATE_FILTER, matchesDateFilter, matchesUploadDateFilter } from "./date_filter_utils.mjs";
 import type { DateTimeFilter } from "./date_filter_utils.d.mts";
 import type { NoticeTone } from "./types";
+import { requireRightsCheck } from "../services/rights-check.mjs";
 
 type Props = {
   notify: (msg: string, tone?: NoticeTone) => void;
@@ -526,6 +527,7 @@ export function PiProgramLibraryView({
     const url = getPiProgramOriginalAssetUrl(item, 1, { gatewayUrl: activeSystem.gatewayUrl });
     setAiringItemId(item.id);
     try {
+      await requireRightsCheck({ designId: "", previewKey: item.id });
       await pushCanvaGraphic({
         title: item.title,
         imageUrl: url,

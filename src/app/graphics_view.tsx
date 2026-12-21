@@ -1,7 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import { useIntl } from "react-intl";
-import { ArrowDownIcon, ArrowUpIcon, Badge, Box, Button, Columns, Column, FormField, ImageCard, Rows, Select, Text, Title } from "@canva/app-ui-kit";
+import { ArrowDownIcon, ArrowUpIcon, Badge, Box, Button, Columns, Column, FormField, ImageCard, InfoIcon, Rows, Select, Text, Title } from "@canva/app-ui-kit";
 import { exportDesignPages, getCurrentDesignId, isRunningInCanva } from "../services/canva-sdk.mjs";
+import { exportCurrentPageAsPigraphicsTemplate } from "../services/pigraphics-template-export.mjs";
+import { previewKeyFor, requireRightsCheck, RightsCheckError } from "../services/rights-check.mjs";
+import { listDiscoveredExportTargets } from "../services/pi-discovery.mjs";
 import { pushCanvaGraphic, setCanvaGraphicOffAir } from "../services/gateway-api.mjs";
 import { reportValopankkiExport } from "../services/valopankki-api.mjs";
 import { Thumbnails } from "./slides_view";
@@ -11,7 +14,7 @@ type Options = { movement: string; autoHideMs: number; slot: number; mediaPlayer
 const errorMessage = (err: unknown) => (err instanceof Error ? err.message : String(err));
 
 /** ATEM graphics: load the design as a deck of overlays and fly them on air with the flying key. */
-export function GraphicsView({ notify, showProgress, clearProgress, busy, active, canOperate }: PanelProps) {
+export function GraphicsView({ notify, showProgress, clearProgress, busy, active, canWrite, canOperate }: PanelProps) {
   const intl = useIntl();
   const [pages, setPages] = useState<Page[]>([]);
   const [cued, setCued] = useState(1);
@@ -19,6 +22,8 @@ export function GraphicsView({ notify, showProgress, clearProgress, busy, active
   const [flying, setFlying] = useState(false);
   const [onAir, setOnAir] = useState<{ index: number; remaining: number | null } | null>(null);
   const countdown = useRef<ReturnType<typeof setInterval> | null>(null);
+  const [templateBusy, setTemplateBusy] = useState(false);
+  const [templateInfo, setTemplateInfo] = useState(false);
 
   const stopCountdown = () => {
     if (countdown.current) clearInterval(countdown.current);
@@ -67,6 +72,7 @@ export function GraphicsView({ notify, showProgress, clearProgress, busy, active
     try {
       // The gateway has no media player field yet; mediaPlayer stays a UI choice as before.
       const { movement, autoHideMs, keyer, slot } = options;
+      await requireRightsCheck({ designId: (await getCurrentDesignId()) ?? "", previewKey: previewKeyFor(pages.map((p) => ({ id: p.url }))) });
       await pushCanvaGraphic({ title, imageUrl: page.url, movement, autoHideMs, keyer, slot });
       void getCurrentDesignId().then((did) => {
         if (did) {
@@ -93,7 +99,7 @@ export function GraphicsView({ notify, showProgress, clearProgress, busy, active
         }, 1000);
       }
     } catch (err) {
-      notify(errorMessage(err), "critical");
+      notify(err instanceof RightsCheckError ? blockedMessage(err.message) : errorMessage(err), "critical");
     } finally {
       setFlying(false);
     }
@@ -122,6 +128,52 @@ export function GraphicsView({ notify, showProgress, clearProgress, busy, active
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, []);
+
+  const blockedMessage = (detail: string) =>
+    intl.formatMessage({ defaultMessage: "Export blocked by the rights check. {detail}", description: "Shown when an export is stopped by the rights check" }, { detail });
+
+  const exportTemplate = async () => {
+    setTemplateBusy(true);
+    showProgress(30, intl.formatMessage({ defaultMessage: "Creating the PiGraphics template…", description: "Progress while a Canva page is sent as a PiGraphics template" }));
+    try {
+      const discovered = await listDiscoveredExportTargets().catch(() => []);
+      const result = await exportCurrentPageAsPigraphicsTemplate({ discoveredTargets: discovered });
+      notify(
+        intl.formatMessage(
+          { defaultMessage: "Template created in PiGraphics: {name}, {fields, plural, one {# field} other {# fields}}.", description: "Success after a PiGraphics template is created from the page" },
+          { name: result.name, fields: result.fieldCount },
+        ),
+        "positive",
+      );
+    } catch (err) {
+      notify(err instanceof RightsCheckError ? blockedMessage(err.message) : errorMessage(err), "critical");
+    } finally {
+      clearProgress();
+      setTemplateBusy(false);
+    }
+  };
+
+  const templateSection = (
+    <Rows spacing="1u">
+      <Button variant="tertiary" onClick={exportTemplate} loading={templateBusy} disabled={templateBusy || !canWrite} stretch>
+        {intl.formatMessage({ defaultMessage: "Export template to PiGraphics", description: "Creates a PiGraphics template from the current Canva page" })}
+      </Button>
+      <Button variant="tertiary" icon={InfoIcon} onClick={() => setTemplateInfo((open) => !open)} stretch>
+        {intl.formatMessage({ defaultMessage: "What is a template?", description: "Opens the explanation of PiGraphics templates" })}
+      </Button>
+      {templateInfo && (
+        <Box background="neutralSubtle" borderRadius="standard" padding="1u">
+          <Rows spacing="0.5u">
+            <Text size="small">{intl.formatMessage({ defaultMessage: "A template is created in PiGraphics from this Canva page. Boxes with '{Name}'-style text become fields that are filled in later.", description: "Template info: what it does" })}</Text>
+            <Text size="small">{intl.formatMessage({ defaultMessage: "To make a field, type the field name in braces in a text box, for example '{Title}'. Other text stays as fixed design.", description: "Template info: how to make a field" })}</Text>
+            <Text size="small">{intl.formatMessage({ defaultMessage: "The template appears in picontrol. Fields are filled there, or later from the fill-in panel.", description: "Template info: where it goes" })}</Text>
+            <Text size="small">{intl.formatMessage({ defaultMessage: "Only one font style per box is kept, the font family is not carried over, and tables and gradient fills are not supported.", description: "Template info: limits" })}</Text>
+            <Text size="small">{intl.formatMessage({ defaultMessage: "Nothing is published or shown on air by the export itself.", description: "Template info: nothing goes on air" })}</Text>
+          </Rows>
+        </Box>
+      )}
+    </Rows>
+  );
 
   const set = (patch: Partial<Options>) => setOptions((prev) => ({ ...prev, ...patch }));
   const movementOptions = [
@@ -174,6 +226,7 @@ export function GraphicsView({ notify, showProgress, clearProgress, busy, active
           {loadLabel}
         </Button>
         {motionFields}
+        {templateSection}
         {!isRunningInCanva() && (
           <Text size="small" tone="secondary">
             {intl.formatMessage({ defaultMessage: "Running outside Canva: loads a simulated deck.", description: "Shown when the app runs outside Canva" })}
@@ -261,6 +314,7 @@ export function GraphicsView({ notify, showProgress, clearProgress, busy, active
           />
         </Column>
       </Columns>
+      {templateSection}
       <Columns spacing="1u">
         <Column>
           <Button variant="tertiary" onClick={loadDeck} disabled={busy} stretch>
