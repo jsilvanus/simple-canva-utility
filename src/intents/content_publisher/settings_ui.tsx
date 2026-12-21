@@ -23,14 +23,14 @@ import { listSipsiTags } from "../../services/sipsi-api.mjs";
 import { decodePublishRef, encodePublishRef, targetById, validatePublishSettings } from "../publish-targets.mjs";
 import type { PublishSettingsData, SignageSettings } from "../publish-targets.mjs";
 import {
-  gdprFingerprint,
-  isGdprPassedFor,
-  isGdprStale,
-  readGdprPreviewKey,
-  runGdprCheck,
-  subscribeGdprPreviewKey,
-} from "../../services/gdpr-check.mjs";
-import type { GdprCheckResult } from "../../services/gdpr-check.d.mts";
+  rightsFingerprint,
+  isRightsPassedFor,
+  isRightsStale,
+  readRightsPreviewKey,
+  runRightsCheck,
+  subscribeRightsPreviewKey,
+} from "../../services/rights-check.mjs";
+import type { RightsCheckResult } from "../../services/rights-check.d.mts";
 import { SignageFields } from "./signage_fields";
 import { ViewFields } from "./view_fields";
 import { GraphicsFields } from "./graphics_fields";
@@ -106,11 +106,11 @@ export function SettingsUi({ invocationContext, updatePublishSettings, registerO
   // Content Publisher may not read the live design (Canva refuses openDesign here). It uses the cache the
   // Design Editor panel writes.
   const [designPageText] = useState<DesignPageText | null>(() => readCachedDesignPageText());
-  // GDPR check gate: every export target needs a passed check for the current design (see services/gdpr-check.mjs).
-  const [previewKey, setPreviewKey] = useState<string>(() => readGdprPreviewKey());
-  const [gdprResult, setGdprResult] = useState<GdprCheckResult | null>(null);
-  const [gdprRunning, setGdprRunning] = useState<boolean>(false);
-  useEffect(() => subscribeGdprPreviewKey(setPreviewKey), []);
+  // rights check gate: every export target needs a passed check for the current design (see services/rights-check.mjs).
+  const [previewKey, setPreviewKey] = useState<string>(() => readRightsPreviewKey());
+  const [rightsResult, setRightsResult] = useState<RightsCheckResult | null>(null);
+  const [rightsRunning, setRightsRunning] = useState<boolean>(false);
+  useEffect(() => subscribeRightsPreviewKey(setPreviewKey), []);
   const [discoveredTargets, setDiscoveredTargets] = useState<DiscoveredExportTarget[]>([]);
   const [valopankkiInstances, setValopankkiInstances] = useState<ValopankkiInstance[]>([]);
   const [valopankkiCollections, setValopankkiCollections] = useState<ValopankkiCollection[]>([]);
@@ -333,30 +333,30 @@ export function SettingsUi({ invocationContext, updatePublishSettings, registerO
   const { validityState, errors } = validatePublishSettings(settings, { signageUrl, discoveredTargets });
   const needsSignIn = account.state === "signed-out";
   // A check only counts for the design it ran on; changed slides or another design make it stale.
-  const gdprFp = gdprFingerprint({ designId: designId || "", previewKey });
-  const gdprOk = isGdprPassedFor(gdprResult, gdprFp);
-  const gdprStale = isGdprStale(gdprResult, gdprFp);
-  const gdprFpRef = useRef(gdprFp);
-  gdprFpRef.current = gdprFp;
+  const rightsFp = rightsFingerprint({ designId: designId || "", previewKey });
+  const rightsOk = isRightsPassedFor(rightsResult, rightsFp);
+  const rightsStale = isRightsStale(rightsResult, rightsFp);
+  const rightsFpRef = useRef(rightsFp);
+  rightsFpRef.current = rightsFp;
   const effectiveValidity =
     needsSignIn || account.state === "no-access"
       ? "invalid_authentication_required"
-      : validityState === "valid" && !gdprOk
+      : validityState === "valid" && !rightsOk
         ? "invalid_missing_required_fields"
         : validityState;
   useEffect(() => {
     // The publish settings carry the check record, so the publish step can refuse an export without a passed check.
-    const withGdpr = { ...settings, gdpr: { passed: gdprOk, fingerprint: gdprFp } } as PublishSettingsData;
-    updatePublishSettings({ publishRef: encodePublishRef(withGdpr), validityState: effectiveValidity });
-  }, [settings, effectiveValidity, updatePublishSettings, gdprOk, gdprFp]);
+    const withRights = { ...settings, rights: { passed: rightsOk, fingerprint: rightsFp } } as PublishSettingsData;
+    updatePublishSettings({ publishRef: encodePublishRef(withRights), validityState: effectiveValidity });
+  }, [settings, effectiveValidity, updatePublishSettings, rightsOk, rightsFp]);
 
-  const runGdpr = async () => {
-    const fp = gdprFp;
-    setGdprRunning(true);
-    const result = await runGdprCheck({ designId: designId || "", previewKey });
+  const runRights = async () => {
+    const fp = rightsFp;
+    setRightsRunning(true);
+    const result = await runRightsCheck({ designId: designId || "", previewKey });
     // Ignore an answer for a design that has since changed.
-    if (gdprFpRef.current === fp) setGdprResult(result);
-    setGdprRunning(false);
+    if (rightsFpRef.current === fp) setRightsResult(result);
+    setRightsRunning(false);
   };
 
   const onSignIn = async () => {
@@ -1217,56 +1217,56 @@ export function SettingsUi({ invocationContext, updatePublishSettings, registerO
           <Columns spacing="1u" alignY="center">
             <Column>
               <Text variant="bold">
-                {intl.formatMessage({ defaultMessage: "GDPR check", description: "Title of the GDPR publishing-permission check before export" })}
+                {intl.formatMessage({ defaultMessage: "Rights check", description: "Title of the rights publishing-permission check before export" })}
               </Text>
             </Column>
             <Column width="content">
-              <Button variant="secondary" size="small" loading={gdprRunning} disabled={gdprRunning} onClick={runGdpr}>
-                {intl.formatMessage({ defaultMessage: "Run GDPR check", description: "Button that checks every asset in the design for publishing permission" })}
+              <Button variant="secondary" size="small" loading={rightsRunning} disabled={rightsRunning} onClick={runRights}>
+                {intl.formatMessage({ defaultMessage: "Run rights check", description: "Button that checks every asset in the design for publishing permission" })}
               </Button>
             </Column>
           </Columns>
-          {gdprRunning ? (
+          {rightsRunning ? (
             <Text size="small" tone="secondary">
-              {intl.formatMessage({ defaultMessage: "Checking the design's assets…", description: "Shown while the GDPR check runs" })}
+              {intl.formatMessage({ defaultMessage: "Checking the design's assets…", description: "Shown while the rights check runs" })}
             </Text>
-          ) : gdprOk ? (
+          ) : rightsOk ? (
             <Alert tone="positive">
-              {intl.formatMessage({ defaultMessage: "GDPR check passed. Export is enabled.", description: "Shown when the GDPR check passed for the current design" })}
+              {intl.formatMessage({ defaultMessage: "Rights check passed. Export is enabled.", description: "Shown when the rights check passed for the current design" })}
             </Alert>
-          ) : gdprStale ? (
+          ) : rightsStale ? (
             <Alert tone="warn">
-              {intl.formatMessage({ defaultMessage: "The design has changed since the last check. Run the GDPR check again before exporting.", description: "Shown when the design changed after the GDPR check" })}
+              {intl.formatMessage({ defaultMessage: "The design has changed since the last check. Run the rights check again before exporting.", description: "Shown when the design changed after the rights check" })}
             </Alert>
-          ) : gdprResult ? (
+          ) : rightsResult ? (
             <Rows spacing="0.5u">
               <Alert tone="critical">
-                {intl.formatMessage({ defaultMessage: "GDPR check failed. Export is disabled until every asset is cleared.", description: "Shown when the GDPR check found assets without publishing permission" })}
+                {intl.formatMessage({ defaultMessage: "Rights check failed. Export is disabled until every asset is cleared.", description: "Shown when the rights check found assets without publishing permission" })}
               </Alert>
-              {gdprResult.assets
+              {rightsResult.assets
                 .filter((a) => !a.ok)
                 .map((a) => (
                   <Text key={a.id || a.name} size="small" tone="critical">
                     {a.reason
                       ? intl.formatMessage(
-                          { defaultMessage: "{name}: {reason}", description: "A blocked asset in the GDPR check with its reason" },
+                          { defaultMessage: "{name}: {reason}", description: "A blocked asset in the rights check with its reason" },
                           { name: a.name, reason: a.reason },
                         )
                       : a.name}
                   </Text>
                 ))}
-              {gdprResult.error && (
+              {rightsResult.error && (
                 <Text size="small" tone="critical">
                   {intl.formatMessage(
-                    { defaultMessage: "The GDPR check could not run: {detail}", description: "Shown when the GDPR checker threw an error" },
-                    { detail: gdprResult.error },
+                    { defaultMessage: "The rights check could not run: {detail}", description: "Shown when the rights checker threw an error" },
+                    { detail: rightsResult.error },
                   )}
                 </Text>
               )}
             </Rows>
           ) : (
             <Text size="small" tone="secondary">
-              {intl.formatMessage({ defaultMessage: "Run the GDPR check before exporting.", description: "Shown when no GDPR check has run yet" })}
+              {intl.formatMessage({ defaultMessage: "Run the rights check before exporting.", description: "Shown when no rights check has run yet" })}
             </Text>
           )}
         </Rows>

@@ -3,6 +3,7 @@ import { useIntl } from "react-intl";
 import { ArrowDownIcon, ArrowUpIcon, Badge, Box, Button, Columns, Column, FormField, ImageCard, InfoIcon, Rows, Select, Text, Title } from "@canva/app-ui-kit";
 import { exportDesignPages, getCurrentDesignId, isRunningInCanva } from "../services/canva-sdk.mjs";
 import { exportCurrentPageAsPigraphicsTemplate } from "../services/pigraphics-template-export.mjs";
+import { previewKeyFor, requireRightsCheck, RightsCheckError } from "../services/rights-check.mjs";
 import { listDiscoveredExportTargets } from "../services/pi-discovery.mjs";
 import { pushCanvaGraphic, setCanvaGraphicOffAir } from "../services/gateway-api.mjs";
 import { reportValopankkiExport } from "../services/valopankki-api.mjs";
@@ -71,6 +72,7 @@ export function GraphicsView({ notify, showProgress, clearProgress, busy, active
     try {
       // The gateway has no media player field yet; mediaPlayer stays a UI choice as before.
       const { movement, autoHideMs, keyer, slot } = options;
+      await requireRightsCheck({ designId: (await getCurrentDesignId()) ?? "", previewKey: previewKeyFor(pages.map((p) => ({ id: p.url }))) });
       await pushCanvaGraphic({ title, imageUrl: page.url, movement, autoHideMs, keyer, slot });
       void getCurrentDesignId().then((did) => {
         if (did) {
@@ -97,7 +99,7 @@ export function GraphicsView({ notify, showProgress, clearProgress, busy, active
         }, 1000);
       }
     } catch (err) {
-      notify(errorMessage(err), "critical");
+      notify(err instanceof RightsCheckError ? blockedMessage(err.message) : errorMessage(err), "critical");
     } finally {
       setFlying(false);
     }
@@ -127,6 +129,9 @@ export function GraphicsView({ notify, showProgress, clearProgress, busy, active
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
+  const blockedMessage = (detail: string) =>
+    intl.formatMessage({ defaultMessage: "Export blocked by the rights check. {detail}", description: "Shown when an export is stopped by the rights check" }, { detail });
+
   const exportTemplate = async () => {
     setTemplateBusy(true);
     showProgress(30, intl.formatMessage({ defaultMessage: "Creating the PiGraphics template…", description: "Progress while a Canva page is sent as a PiGraphics template" }));
@@ -141,7 +146,7 @@ export function GraphicsView({ notify, showProgress, clearProgress, busy, active
         "positive",
       );
     } catch (err) {
-      notify(errorMessage(err), "critical");
+      notify(err instanceof RightsCheckError ? blockedMessage(err.message) : errorMessage(err), "critical");
     } finally {
       clearProgress();
       setTemplateBusy(false);

@@ -24,6 +24,7 @@ import {
   Title,
 } from "@canva/app-ui-kit";
 import { exportDesignPages, getCurrentDesignId, getDesignTitle, isRunningInCanva, openExternalUrl } from "../services/canva-sdk.mjs";
+import { previewKeyFor, requireRightsCheck } from "../services/rights-check.mjs";
 import { reportValopankkiExport } from "../services/valopankki-api.mjs";
 import {
   controlSlide,
@@ -105,6 +106,7 @@ export function SlidesView({ notify, showProgress, clearProgress, busy, active, 
       }
       const resolvedTitle = designName.trim() || exported.title || "Canva Slides";
       showProgress(30, intl.formatMessage({ defaultMessage: "Sending {count, plural, one {# slide} other {# slides}} to the church…", description: "Progress while slides are uploaded" }, { count: pages.length }));
+      await requireRightsCheck({ designId: (await getCurrentDesignId()) ?? "", previewKey: previewKeyFor(pages.map((p) => ({ id: p.url }))) });
       const task = await pushContent({ title: resolvedTitle, pages, useAt });
       showTask(task);
       // The gateway downloads the pages, Pi Program unpacks them and makes the thumbnails.

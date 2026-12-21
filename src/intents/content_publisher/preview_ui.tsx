@@ -20,7 +20,7 @@ import {
   updatePageSeconds,
   writeDraftSecondsByPage,
 } from "./signage-publisher.mjs";
-import { previewKeyFor, writeGdprPreviewKey } from "../../services/gdpr-check.mjs";
+import { previewKeyFor, writeRightsPreviewKey } from "../../services/rights-check.mjs";
 import { TargetSummary } from "./target_summary";
 
 type State = { previewMedia: PreviewMedia[]; outputType?: OutputType; publishRef?: string };
@@ -44,9 +44,9 @@ export function PreviewUi({ invocationContext, registerOnPreviewChange }: Render
 
   useEffect(() => registerOnPreviewChange((next) => setState(next)), [registerOnPreviewChange]);
 
-  // The settings UI re-runs the GDPR check when the slides change; share the slides' key with it.
+  // The settings UI re-runs the rights check when the slides change; share the slides' key with it.
   useEffect(() => {
-    writeGdprPreviewKey(previewKeyFor(state.previewMedia.flatMap((media) => media.previews)));
+    writeRightsPreviewKey(previewKeyFor(state.previewMedia.flatMap((media) => media.previews)));
   }, [state.previewMedia]);
 
   const target = targetById(state.outputType?.id, { signageUrl: CONFIG.signageUrl, discoveredTargets });

@@ -10,7 +10,8 @@ import { collectTemplateFields } from "./pigraphics-template.mjs";
 import { buildTemplateImportPayload } from "./pigraphics-template.mjs";
 import { importPigraphicsTemplate, GatewayError } from "./gateway-api.mjs";
 import { pigraphicsIngestBase } from "../intents/publish-targets.mjs";
-import { isRunningInCanva, getDesignTitle } from "./canva-sdk.mjs";
+import { getCurrentDesignId, getDesignTitle, isRunningInCanva } from "./canva-sdk.mjs";
+import { previewKeyFor, requireRightsCheck } from "./rights-check.mjs";
 
 export class TemplateExportError extends Error {
   constructor(message, code) {
@@ -120,6 +121,9 @@ export async function exportCurrentPageAsPigraphicsTemplate({ discoveredTargets 
     background,
     fields,
   });
+
+  // Rights check on the background that is about to leave Canva.
+  await requireRightsCheck({ designId: (await getCurrentDesignId()) ?? "", previewKey: previewKeyFor([{ id: background }]) });
 
   const baseUrl = pigraphicsIngestBase(discoveredTargets);
   try {
