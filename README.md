@@ -1,159 +1,139 @@
 # Sicut (`simple-canva-utility`)
 
-**Sicut (`simple-canva-utility`)** is the official Canva App (SDK plugin) for church slide presentations in the Pi stack. It runs directly inside Canva as an interactive panel, connecting to the church's **Pi Gateway** to stage media in **Pi Program**, configure **Pi Matrix** display routes, and control live slide playback during services.
+**Sicut (`simple-canva-utility`)** is the official Canva App (`@canva/*` SDK plugin) for Riihimäen seurakunta (`riksunsrk`) and the Pi Production Ecosystem. It runs inside Canva across three SDK intents—**Design Editor**, **Content Publisher**, and **Data Connector**—integrating Canva with **Tunnus** (OIDC + Service Discovery), **Anno** (Kirkkovuosi / church year), **Katrina Tunneli** (events), **Valopankki** (brand kit & media library), **Pi Gateway / Pi Program / ATEM**, **Sissi** (info screens & web views), and **SiPSi** (print leaflets).
 
-No separate receiver daemon is needed on the church Pi; Pi Gateway fronts the internal services and Pi Program manages slide media storage.
-
----
-
-## 3-Phase Service Workflow
-
-```
-[ Step 1: Push Content ] ➔ [ Step 2: Presentation Setup ] ➔ [ Step 3: Live Control ]
-```
-
-### 1. Step 1: Push Content (Media Staging)
-* Calls Canva Apps SDK (`@canva/design` `requestExport`) to export current design pages as individual unzipped PNGs.
-* Sends the page URLs to Pi Gateway (`POST /api/v1/canva/push`), which answers with a task. The app follows it (`GET /api/v1/canva/tasks/{taskId}`) and shows fetching, unpacking, thumbnails and "Ready to present" before it goes on to Step 2.
-* Media is safely staged in Pi Program storage. **Live screens and current matrix video routes remain untouched.**
-
-### 2. Step 2: Presentation Setup (Pipeline & Matrix Routing)
-* **Target Pipeline**: Choose `Pi Program 1` (primary) or `Pi Program 2` (secondary/split).
-* **Pi Matrix Destination**: Select where the pipeline outputs:
-  * *Both Projectors* (Stage Left & Right)
-  * *Landscape Screen* (Side Wall)
-  * *All Displays*
-  * *Keep Current Route*
-* **Projector Shutter Option**: Checkbox to automatically unblank projector beams (`Turn OFF Pic Mute`) on live activation.
-* **Cue Slide 1**: Pre-stages the first slide on the pipeline stage.
-* Action button **Set up and go live** arms the presentation and switches matrix routes.
-
-### 3. Step 3: Live Presentation Controls
-* **Navigation**: **Previous** and **Next** buttons.
-* **Keyboard Hotkeys**:
-  * `Right Arrow` / `Space` / `PageDown`: Next Slide
-  * `Left Arrow` / `PageUp`: Previous Slide
-  * `Key B`: Fade to Black (FTB) toggle
-  * `Key M`: Projector Picture Mute hardware toggle
-* **Thumbnail Quick Jump**: Slide thumbnail strip to jump directly to any page.
-* **Output & Shutter Controls**:
-  * **Fade to Black (FTB)**: Pi Program output slide blanking.
-  * **Projector Pic Mute**: Physical hardware beam shutter control (blank/unblank projector lamp output).
-  * **Restart (Slide 1)**: Quick reset to beginning.
+Current package & bundle version: `0.40.0` (`package.json`, `src/build-version.mjs`).
 
 ---
 
-## UI
+## Canva Intents & Features
 
-The panel is built the way Canva expects apps to be built:
+`src/canva-entry.mjs` injects `@canva/app-ui-kit` LTR styles and registers three Canva SDK intents:
 
-* **React** with Canva's **App UI Kit** (`@canva/app-ui-kit`): `AppUiProvider`, `Rows`, `Columns`, `Button`, `FormField`, `Select`, `Tabs`, `Switch`, `ImageCard`, `ProgressBar`, `Alert`. Canva's theme and styles, no custom CSS.
-* **Localization** with `@canva/app-i18n-kit` (`AppI18nProvider`) and `react-intl`. Every user-facing string is a message with a `description`; `babel-plugin-formatjs` gives each one the content-hash id Canva's translation tooling uses.
-* **Linting** with `@canva/app-eslint-plugin` (`apps` config) and TypeScript (`pnpm run lint`, `pnpm run typecheck`; both run in `pnpm run check`).
-* **Intents**: `src/canva-entry.mjs` registers Design Editor (this panel) and Content Publisher (`src/intents/content_publisher/`, laid out like Canva's content publisher example: `index.tsx`, `settings_ui.tsx`, `preview_ui.tsx`). The publish targets are **Keskuskirkko (piProgram)** (one unified projector/stream output with PiProgram-managed sizing), **Keskuskirkko (ATEM)** (PiGraphics with an ATEM DVE animation), **Infonäytöt (Sissi)** (physical signage screens), **Verkkosivut (Sissi)** (Sissi web views with optional heading, description and link), and **Saarnavideo [later]**. PiProgram and ATEM targets support a use date/range. Sissi targets load the caller's writable screens or views and keep publishing separate from the optional live/operate action. The upload is one classic-script file (`pnpm run build:js` → `dist-js/simple-canva-utility.js`).
+### 1. Design Editor (`@canva/intents/design` → `src/app/app.tsx`)
 
-UI code is in `src/app/` (TSX); the gateway, SDK and config services stay in plain JS with type declarations next to them.
+Interactive side panel with four collection tabs (`SegmentedControl`):
+
+* **Word (`kirkkovuosi`, `src/app/church_year_view.tsx`)**:
+  * Fetches Finnish Lutheran church year and lectionary texts from **Anno API** (`Official` or `Local` text source, `Prev Sunday` / `Selected Day` / `Next Sunday` selector, `Mass` & `Daily` prayer tabs).
+  * Inserts liturgical color swatches, altar candle info, and scripture/prayer texts as editable text or data-bound **Automatic fill** elements, plus full-page autofill.
+* **Events (`events`, `src/app/events_view.tsx`)**:
+  * Discovers **Katrina Tunneli** sources and multi-parish tenants (`GET /api/v1/discovery?type=katrina`, `GET /api/v1/tenants`).
+  * Filters by date range, category, venue, and search query; inserts single events or event lists using `Multiline card`, `Compact line`, or `Custom template` presets (with automatic-fill update support).
+* **Library (`valopankki`, `src/app/valopankki_view.tsx`)**:
+  * Discovers **Valopankki** instances (`GET /api/v1/discovery?type=valopankki`).
+  * **Brand**: Displays Valopankki brand colors/logos and Canva Brand Kit palettes for swatch and logo insertion.
+  * **Assets**: Searches assets, inserts into designs (recording tracked asset IDs per design in `localStorage`), and selects overwrite or collection targets.
+  * **Report**: Inspects canvas elements, runs GDPR/consent usage checks (`POST /api/canva/v1/assets/check-usage`), and reports export attribution (`POST /api/canva/v1/audit/export`).
+* **Active (`piprogram`, `src/app/piprogram_library_view.tsx`)**:
+  * Unified browser for discovered active systems: **Pi Program**, **Sissi** (`Info screens` & `Web views`), and **SiPSi** (`Print`).
+  * Supports search, type/tag/date filtering, importing Canva designs or original assets into the current design, setting overwrite or date/playlist publish targets, drag-and-drop Sissi playlist reordering, Sissi/SiPSi active toggles, and ATEM graphics on-air/off-air controls.
+
+Header controls:
+* **Settings (`src/app/settings_form.tsx`)**: Discovery-first configuration for `Tunnus (OIDC) URL` and `Service Discovery URL`. Clicking **Discover** queries `/api/v1/discovery` and stores resolved service URLs in browser `localStorage` (`canva-pieco-app.settings`).
+* **Connection Indicator & Sign-in (`src/app/connection_indicator.tsx`)**: Shows connected service counts, `BUILD_VERSION`, and **Tunnus** OAuth sign-in/sign-out (`canva:write` and `canva:operate` rights via `GET /api/v1/canva/session`).
+
+> [!NOTE]
+> Legacy step-by-step slide/graphics views (`src/app/slides_view.tsx`, `src/app/graphics_view.tsx`) remain in `src/app/` (with `Thumbnails` shared) but are not mounted in `src/app/app.tsx`.
 
 ---
 
-## Build-time Configuration
+### 2. Content Publisher (`@canva/intents/content` → `src/intents/content_publisher/`)
 
-Target host, API key, and plugin branding are defaults baked into the static bundle at build time via environment variables. The gateway address and key can also be set in the app (Settings), kept in the browser. Do not bake a real key into a published bundle. See `docs/launch.md` for the launch checklist.
+Registered in Canva's **Share / Publish** flow. Queries **Tunnus Discovery** (`GET /api/v1/discovery?capability=export_target` and `type=valopankki`) for dynamic targets and falls back to static defaults in `src/intents/publish-targets.mjs` when discovery is offline:
 
-### Environment Variables
+* **Keskuskirkko (piProgram)** (`piprogram`): Exports PNG slides to Pi Gateway (`POST /api/v1/canva/push`) with service date/range (`useAt`) or permanent asset confirmation, tags, overwrite support, and optional **Go live** action list (`POST /api/v1/canva/action-lists` opening `picontrol`).
+* **Keskuskirkko (ATEM)** (`pigraphics-stream`): Exports transparent PNG overlays (`POST /api/v1/graphics/canva/push`) with ATEM DVE animation selection (`GET /api/v1/canva/animations` with fallback).
+* **Infonäytöt (Sissi)** (`signage`) & **Verkkosivut (Sissi)** (`signage-view`): Exports PNG/MP4 to Sissi screens or web views (`POST /api/v1/push`) with per-page duration, optional schedule (`enableOn`/`disableOn`), optional enable-now toggle, and web view metadata (`alt`, `title`, `text`, `link`).
+* **Print service (SiPSi)** (discovered `category: "print"`, e.g. `sipsi-leaflets`): Exports `pdf_standard` brochures (`POST`/`PATCH /api/v1/leaflets`, `PUT /api/v1/leaflets/:id/pdf`) with one-sided/two-sided/folded options, schedule, and tags.
+* **Valopankki (Media Library)** (`valopankki-library`): Exports PNG/MP4 directly to a Valopankki collection (`POST /api/canva/v1/assets`) with privacy, designer/photographer, usage channels, and tracked-asset attribution.
+* **Saarnavideo [later]** (`saarnavideo`): Tentative target; disabled unless discovered or enabled via options.
 
-| Variable | Description | Default | Example |
+---
+
+### 3. Data Connector (`@canva/intents/data` → `src/intents/data_connector/`)
+
+Connects **Anno API** church year data into Canva's Data Connector (`day_details`, `upcoming_sundays`, `daily_hours`, and `year_calendar` presets) for data-bound design fields and autofill.
+
+---
+
+## Tech Stack & Build Architecture
+
+* **Runtime & Tooling**: Node `>=22`, `pnpm@11.23.0`, React 19, TypeScript ~5.9, Vite 6.
+* **UI & Localization**: `@canva/app-ui-kit` (`AppUiProvider`, no custom stylesheet bundle required in app components), `@canva/app-i18n-kit` (`AppI18nProvider` for pseudolocales), `react-intl` with `babel-plugin-formatjs` content-hash IDs, and locale files in `src/locales/` (`fi` default, `en`, `sv`).
+* **Lint & Typecheck**: `@canva/app-eslint-plugin` (`apps` config, ESLint 9) + `tsc -p .`.
+* **Code layout**: TSX UI components in `src/app/` and `src/intents/`; gateway, discovery, auth, and domain API clients in plain `.mjs` with `.d.mts` type declarations in `src/services/` and `src/intents/`.
+
+### Build Outputs
+
+1. **Canva Single-File Upload (`pnpm run build:js`)**:
+   * Runs `scripts/build-js.mjs`, which **auto-increments semver `BUILD_VERSION`** in both `src/build-version.mjs` and `package.json` (`patch` by default, or `--minor` / `--major` / `BUMP=minor|major`), clears `VITE_GATEWAY_API_KEY` and `VITE_SIGNAGE_PUSH_KEY`, defaults `VITE_TUNNUS_SIGN_IN=1`, and builds a single classic-script IIFE bundle (`dist-js/simple-canva-utility.js`) via `vite.js-only.config.mjs`.
+2. **Standard Static Web Build (`pnpm run build`)**:
+   * Runs `vite build` (`vite.config.mjs`) producing static files in `dist/`.
+
+---
+
+## Configuration & Environment Variables
+
+Build-time defaults come from `VITE_*` environment variables (`src/config.mjs`, `.env.example`). Runtime overrides from **Settings** are stored in browser `localStorage` (`canva-pieco-app.settings`) and take precedence over build defaults.
+
+| Variable | Description | `CONFIG` Default | `.env.example` |
 | :--- | :--- | :--- | :--- |
-| `VITE_APP_NAME` | Plugin display title shown in Canva | `Church Slide Bridge` | `"Keskuskirkko Slide Bridge"` |
-| `VITE_GATEWAY_URL` | Base HTTPS URL of Pi Gateway | `https://gateway.local:8443` | `"https://gateway.keskuskirkko.riihimaenseurakunta.fi:8443"` |
-| `VITE_PICONTROL_URL` | Optional: where picontrol runs, used for the Go live link when the gateway does not send a full one (set `PIGATEWAY_PICONTROL_URL` there instead) | `""` | `"https://picontrol.example"` |
-| `VITE_GATEWAY_API_KEY`| Scoped API Token for Pi Gateway | `""` | `"secret-canva-api-key"` |
-| `VITE_SIGNAGE_URL` | Base HTTPS URL of the Sissi signage service (including any path prefix); enables the Signage (Sissi) target | `""` | `"https://host/signage"` |
-
-See `.env.example` for reference.
-
-### Multi-Church / Multi-Venue Builds
-
-To build a custom bundle for a specific church:
-
-```bash
-# Example for Keskuskirkko
-VITE_APP_NAME="Keskuskirkko Slide Bridge" \
-VITE_GATEWAY_URL="https://gateway.keskuskirkko.riihimaenseurakunta.fi:8443" \
-VITE_GATEWAY_API_KEY="church-token-xyz" \
-pnpm run build
-```
-
-The resulting `dist/` folder contains pure static files (`index.html`, JS, CSS) ready to host.
+| `VITE_APP_NAME` | Plugin display title | `"Church Slide Bridge"` | `"Keskuskirkko Slide Bridge"` |
+| `VITE_GATEWAY_URL` | Pi Gateway base HTTPS URL | `"https://kehitys.riihimaenseurakunta.fi/canva"` | `"https://kehitys.riihimaenseurakunta.fi/canva"` |
+| `VITE_GATEWAY_API_KEY` | Fallback API key outside Canva (never bake into published bundles; cleared by `build:js`) | `""` | `""` |
+| `VITE_PICONTROL_URL` | Optional `picontrol` URL fallback when gateway omits run link | `""` | — |
+| `VITE_SIGNAGE_URL` | Optional Sissi base HTTPS URL (enables static Sissi targets offline) | `""` | `""` |
+| `VITE_SIGNAGE_PUSH_KEY` | Optional Sissi push key outside Canva (cleared by `build:js`) | `""` | `""` |
+| `VITE_TUNNUS_URL` | Tunnus OIDC base HTTPS URL | `"https://kehitys.riihimaenseurakunta.fi/identity"` | `""` |
+| `VITE_PI_DISCOVERY_URL` | Tunnus Service Discovery URL (falls back to `tunnusUrl`) | `tunnusUrl` | `""` |
+| `VITE_TUNNUS_SIGN_IN` | Enable Tunnus OAuth in Canva (`0`/`false`/`off`/`no` disables) | `true` (on by default) | `"1"` |
+| `VITE_AUTH_PROVIDER` | Canva Developer Portal OAuth provider identifier | `"tunnus"` | `"tunnus"` |
+| `VITE_SIGN_IN_LABEL` | Label for the church account sign-in button | `"Tunnus"` | `"Tunnus"` |
+| `VITE_ANNO_URL` | Anno church year API base HTTPS URL | `"https://kehitys.riihimaenseurakunta.fi/vuosi"` | `"https://kehitys.riihimaenseurakunta.fi/vuosi"` |
+| `VITE_LOCAL_ANNO_URL` | Optional local parish texts Anno API URL | `""` | — |
+| `VITE_VALOPANKKI_URL` | Optional Valopankki media library base HTTPS URL | `""` | `""` |
+| `VITE_KATRINA_URL` | Katrina Tunneli events API base HTTPS URL | `"https://events.riihimaenseurakunta.fi"` | — |
 
 ---
 
-## Development & Local Testing
+## Development, Testing & CI
 
 ### Local Dev Server
+
 ```bash
 pnpm install
 pnpm run dev
 ```
-Runs at `http://localhost:3100`.
 
-* When opened in a standard browser (outside Canva), `simple-canva-utility` detects this and automatically enables **Dev Mock Mode** with simulated slide exports. `src/dev.tsx` renders the panel with Canva's test providers (`TestAppUiProvider`, `TestAppI18nProvider`), which are for local testing only.
+Runs Vite at `http://localhost:3100` (`src/dev.tsx`). Outside Canva, the app automatically uses simulated Canva exports/data and `src/dev.tsx` provides a mock multi-service harness with query parameters:
+* `?view=design|settings|preview`
+* `?tab=kirkkovuosi|events|valopankki|piprogram|settings`
+* `?target=<targetId>` (e.g. `piprogram`, `pigraphics-stream`, `signage`, `signage-view`, `valopankki-library`)
+* `?mock=connected|disconnected|none` (default `connected`)
+* `?lang=fi|en|sv`
+* `?user=<name>` (simulates signed-in Tunnus user with rights)
 
-### Tests
+### Verification Scripts
+
 ```bash
-pnpm test
+pnpm run typecheck   # tsc -p .
+pnpm run lint        # eslint src
+pnpm run check       # tsc -p . && eslint src && vite build
+pnpm test            # node --test test/*.test.mjs
 ```
-Runs Node's native test runner against the client and API services with mock network responses.
+
+### CI Workflow (`.github/workflows/ci.yml`)
+
+Runs on every `push` and `pull_request` on `ubuntu-latest` with Node 24 and `pnpm`:
+1. `pnpm install --frozen-lockfile`
+2. `pnpm run check`
+3. `pnpm test`
 
 ---
 
-## Canva Developer Portal Setup
+## Security & Authentication Model
 
-1. Go to the [Canva Developer Portal](https://www.canva.dev/).
-2. Create an App (type: **Canva App**).
-3. Under **Development URL**, specify your local Vite server (`http://localhost:3100` or tunneled HTTPS URL) or production static hosting URL.
-4. Enable app permissions:
-   * **Design Export** (`requestExport`) from `@canva/design`.
-
----
-
-## Security Model
-
-Because Canva apps run in a sandboxed iframe on Canva domains:
-1. **Strict HTTPS**: Gateway URL must be HTTPS to prevent browser mixed-content blocking.
-2. **CORS Restrictions**: Pi Gateway restricts CORS on Canva routes to Canva origins (`https://*.canva-apps.com`, Canva developer origins).
-3. **Scoped Gateway Routes**: Pi Gateway only exposes 4 flat endpoints:
-   * `POST /api/v1/canva/push`: Staged slide upload to Pi Program.
-   * `POST /api/v1/canva/setup`: Pipeline arming & predefined Pi Matrix route presets.
-   * `POST /api/v1/canva/control`: All live controls (`next`, `prev`, `gotoPage`, `ftb`, `picMute`).
-   * `GET  /api/v1/canva/status`: Pipeline and projector status.
-4. See `openapi/openapi.yaml` for the complete API contract.
-
----
-
-## Pi Ecosystem Integration & Status Updates
-
-This project is an integral component of the [Pi Production Ecosystem](file:///d:/piecosystem).
-
-> [!IMPORTANT]
-> Any changes to this repository's architectural role, API routes, communication protocols, exposed ports, dependencies, or runtime status **must be documented in the central `piecosystem` coordination repository** (`docs/projects-catalog.md` and `docs/inter-service-matrix.md`).
-> Always verify cross-system health with `npm run status` in `D:\piecosystem`.
-
-
-## Go live (play options)
-
-After the slides are pushed, the **Play** tab asks for the feed (Pi Program 1 to 3), the Pi output (Pi 1 or Pi 2), the projector (left = 1, right = 2, or none) and whether to start from black. **Go live** saves an action list through `POST /api/v1/canva/action-lists` (playlist, feed to Pi output, Pi output to projector, cue first slide, fade to black on or off) and opens the returned link in picontrol, which runs the list on the church network. The plugin never runs the list itself. Canva's `requestOpenExternalUrl` may need the picontrol domain listed as an allowed external URL in the Canva developer portal. Not tried in Canva.
-
-## Signage (Sissi)
-
-The Content Publisher includes a **Signage (Sissi)** (`signage`) publish target alongside the Pi targets. It sends exported image slides and video directly to the Sissi signage service on the VPS (with screen selection, per-image duration in seconds, and an optional "Enable now"; slides are added to the playlist disabled by default and an operator turns them on in Sissi) without involving the church Pi.
-
-* **Configuration**: Set `VITE_SIGNAGE_URL` at build time (HTTPS URL including any path prefix, e.g. `https://host/signage`), or enter the signage URL in the app's **Settings** (saved in browser `localStorage`). The target is enabled only when a signage URL is configured.
-* **Status**: **Not yet tested against the real signage service** (pending first deployment of Sissi and spike S1 in Canva). Only unit tests with mock responses and local dev simulation have been run.
-
-
-### Sissi web views and ATEM graphics
-
-The web-view target uses the Sissi view list (`GET /api/v1/screens?kind=view`) and publishes each Canva export as a playlist entry with `alt`, optional `title`, `text` and HTTPS `link` metadata. The view's "Go live now" switch sends `enabled: true`; otherwise entries are appended disabled. This client follows the planned Sissi view contract in `docs/plans/views-web-embeds.md`; the Sissi server/API implementation is a separate prerequisite.
-
-The ATEM target reads DVE choices from Pi Gateway's `GET /api/v1/canva/animations` endpoint and attaches the selected movement to each graphic push. Older gateways without the discovery route use the known animation list as a compatibility fallback. The Canva app does not call PiGraphics directly.
+1. **Strict HTTPS**: Configured service URLs must use `https://` (`http://` is accepted only for `localhost` / `127.0.0.1` in development).
+2. **Bearer Token Precedence**: Requests send the **Tunnus OAuth access token** (`@canva/user` `auth.initOauth`) when signed in, falling back to the **Canva user token** (`auth.getCanvaUserToken()`), and finally to an operator-entered key in Settings outside Canva. No client secret or API key is bundled into `dist-js/simple-canva-utility.js`.
+3. **CORS & Canva Developer Portal**: Services accessed from the Canva sandbox must allow Canva app origins. In the Canva Developer Portal, configure Design Editor, Content Publisher, Data Connector, OAuth (`tunnus`), and allowed external/connect origins (`kehitys.riihimaenseurakunta.fi`, `events.riihimaenseurakunta.fi`, etc.). See `docs/launch.md` and `openapi/openapi.yaml` for additional portal and gateway details.
