@@ -74,29 +74,16 @@ const MOCK_DISCOVERY = {
       },
     },
     {
-      id: "sissi-signage",
-      name: "Infonäytöt (Sissi)",
+      id: "sissi",
+      name: "Sissi (Riihimäen seurakunta)",
       type: "signage",
       venue: "parish-wide",
       endpoint_url: "https://kehitys.riihimaenseurakunta.fi/sissi",
-      capabilities: ["screen_push", "export_target"],
+      capabilities: ["screen_push", "playlist_management", "embed", "media_library", "export_target"],
       metadata: {
         export_targets: [
-          { id: "aula-1", name: "Keskuskirkon aula", category: "signage", formats: ["png", "mp4"], multi_page: true, ingest: { path: "/api/v1/push" } },
-          { id: "kappeli-1", name: "Kappelin aula", category: "signage", formats: ["png"], multi_page: true, ingest: { path: "/api/v1/push" } },
-        ],
-      },
-    },
-    {
-      id: "sissi-views",
-      name: "Verkkonäkymät (Sissi)",
-      type: "webview",
-      venue: "parish-wide",
-      endpoint_url: "https://kehitys.riihimaenseurakunta.fi/sissi",
-      capabilities: ["embed", "export_target"],
-      metadata: {
-        export_targets: [
-          { id: "web-main", name: "Etusivun nosto", category: "web", formats: ["png"], multi_page: false, ingest: { path: "/api/v1/push" } },
+          { id: "infonaytot", name: "Sissi - Infonäytöt (Riihimäen seurakunta)", category: "signage", kind: "screen", formats: ["png", "jpeg", "mp4"], multi_page: true, ingest: { path: "/api/v1/push" } },
+          { id: "verkkonakymat", name: "Sissi - Verkkonäkymät (Riihimäen seurakunta)", category: "signage", kind: "view", formats: ["png", "jpeg", "mp4"], multi_page: true, ingest: { path: "/api/v1/push" } },
         ],
       },
     },

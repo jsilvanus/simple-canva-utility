@@ -92,15 +92,45 @@ export function PiProgramLibraryView({
         for (const s of catalog.signageServices ?? []) {
           const url = s.endpoint_url || s.url;
           if (!url) continue;
-          const isViews = s.id === "sissi-views" || s.type === "webview";
+          const isLegacyViewsOnly = s.id === "sissi-views" || s.type === "webview";
+          if (isLegacyViewsOnly) {
+            if (!combined.some((c) => c.systemKind === "sissi-views" && c.gatewayUrl === url)) {
+              combined.push({
+                id: s.id,
+                name: s.name || "Sissi Web views",
+                venue: s.venue || "Sissi",
+                gatewayUrl: url,
+                source: "discovered",
+                systemKind: "sissi-views",
+              });
+            }
+            continue;
+          }
+          const caps = Array.isArray(s.capabilities) ? s.capabilities : [];
+          const targets = Array.isArray(s.metadata?.export_targets) ? s.metadata.export_targets : [];
+          const hasViews =
+            caps.includes("embed") ||
+            Array.isArray(s.metadata?.views) ||
+            targets.some((t: any) => t?.kind === "view");
+          const baseName = s.name || "Sissi";
           combined.push({
             id: s.id,
-            name: s.name || (isViews ? "Sissi Web views" : "Sissi Info screens"),
+            name: hasViews ? `${baseName} — Infonäytöt` : baseName,
             venue: s.venue || "Sissi",
             gatewayUrl: url,
             source: "discovered",
-            systemKind: isViews ? "sissi-views" : "sissi-screens",
+            systemKind: "sissi-screens",
           });
+          if (hasViews && !combined.some((c) => c.systemKind === "sissi-views" && c.gatewayUrl === url)) {
+            combined.push({
+              id: `${s.id}:views`,
+              name: `${baseName} — Verkkonäkymät`,
+              venue: s.venue || "Sissi",
+              gatewayUrl: url,
+              source: "discovered",
+              systemKind: "sissi-views",
+            });
+          }
         }
         for (const p of catalog.printServices ?? []) {
           const url = p.endpoint_url || p.url;

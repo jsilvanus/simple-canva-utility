@@ -4,23 +4,13 @@ import { listDiscoveredExportTargets } from "../src/services/pi-discovery.mjs";
 
 const services = [
   {
-    id: "sissi-signage",
-    name: "Sissi Info screens",
+    id: "sissi",
+    name: "Sissi (Riihimäen seurakunta)",
     type: "signage",
     endpoint_url: "https://kehitys.riihimaenseurakunta.fi/sissi",
     metadata: {
       export_targets: [
         { id: "screen-hameenkatu", name: "Hämeenkatu 7", category: "signage", kind: "screen", ingest: { url: "https://kehitys.riihimaenseurakunta.fi/sissi/api/v1/push", method: "POST" } },
-      ],
-    },
-  },
-  {
-    id: "sissi-views",
-    name: "Sissi Web views",
-    type: "webview",
-    endpoint_url: "https://kehitys.riihimaenseurakunta.fi/sissi",
-    metadata: {
-      export_targets: [
         { id: "aikuistyo-playlist", name: "Aikuistyö Playlist", category: "signage", kind: "view", ingest: { url: "https://kehitys.riihimaenseurakunta.fi/sissi/api/v1/push", method: "POST" } },
       ],
     },

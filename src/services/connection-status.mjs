@@ -62,8 +62,12 @@ function extractNames(items) {
           : [];
 
   if (intent === "publish") {
-    const infoScreens = exportTargets.filter((t) => t.category === "signage" && t.serviceId !== "sissi-views");
-    const webViews = exportTargets.filter((t) => t.serviceId === "sissi-views" || t.category === "web");
+    const infoScreens = exportTargets.filter(
+      (t) => t.category === "signage" && t.kind !== "view" && t.serviceId !== "sissi-views",
+    );
+    const webViews = exportTargets.filter(
+      (t) => t.kind === "view" || t.serviceId === "sissi-views" || t.category === "web",
+    );
     const printTargets = exportTargets.filter((t) => t.category === "print");
     const printCount = printTargets.length > 0 ? printTargets.length : catalog.printServices.length;
     const printNames = printTargets.length > 0 ? extractNames(printTargets) : extractNames(catalog.printServices);
